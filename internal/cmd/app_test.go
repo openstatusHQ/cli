@@ -232,3 +232,30 @@ func Test_CompletionCommand(t *testing.T) {
 		})
 	}
 }
+
+func Test_CompletionCommand(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		shell string
+		want  string
+	}{
+		{"zsh", "#compdef openstatus"},
+		{"bash", "complete"},
+		{"fish", "complete"},
+		{"powershell", "Register-ArgumentCompleter"},
+	} {
+		t.Run(tc.shell, func(t *testing.T) {
+			app := cmd.NewApp()
+			var out bytes.Buffer
+			app.Writer = &out
+			app.ErrWriter = &bytes.Buffer{}
+			if err := app.Run(context.Background(), []string{"openstatus", "completion", tc.shell}); err != nil {
+				t.Fatalf("completion %s failed: %v", tc.shell, err)
+			}
+			if !bytes.Contains(out.Bytes(), []byte(tc.want)) {
+				t.Errorf("completion %s output missing %q:\n%s", tc.shell, tc.want, out.String())
+			}
+		})
+	}
+}

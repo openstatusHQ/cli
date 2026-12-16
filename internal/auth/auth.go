@@ -16,7 +16,11 @@ import (
 
 // ResolveAccessToken extracts the access token from CLI flags or falls back to saved token.
 func ResolveAccessToken(ctx context.Context, cmd *clilib.Command) (string, error) {
-	return ResolveToken(ctx, cmd.String("access-token"))
+	token := cmd.String("access-token")
+	if token == "" && cmd.Root() != nil {
+		token = cmd.Root().String("access-token")
+	}
+	return ResolveToken(ctx, token)
 }
 
 func ResolveToken(ctx context.Context, flagValue string) (string, error) {

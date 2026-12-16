@@ -7,8 +7,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/incident/v1/incidentv1connect"
 	incidentv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/incident/v1"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	output "github.com/openstatusHQ/cli/internal/cli"
@@ -95,16 +93,19 @@ func ListIncidents(ctx context.Context, client incidentv1connect.IncidentService
 		return output.PrintJSON(out)
 	}
 
+	if output.IsQuiet() {
+		for _, inc := range incidents {
+			fmt.Println(inc.GetId())
+		}
+		return nil
+	}
+
 	if len(incidents) == 0 {
 		fmt.Println("No incidents found")
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
-
-	tbl := table.New("ID", "Title", "Severity", "Status", "Commander", "Declared", "Report")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt).WithWidthFunc(visibleWidth)
+	tbl := output.NewTable("ID", "Title", "Severity", "Status", "Commander", "Declared", "Report")
 
 	for _, inc := range incidents {
 		report := "—"
@@ -125,7 +126,7 @@ func ListIncidents(ctx context.Context, client incidentv1connect.IncidentService
 	tbl.Print()
 
 	if footer := listFooter(p.Offset, len(incidents), resp.GetTotalSize()); footer != "" {
-		fmt.Println(footer)
+		output.PaginationHint("%s", footer)
 	}
 	return nil
 }

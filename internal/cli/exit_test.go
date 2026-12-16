@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/fatih/color"
 	clilib "github.com/urfave/cli/v3"
 
 	output "github.com/openstatusHQ/cli/internal/cli"
@@ -96,6 +97,21 @@ func Test_HandleExitError(t *testing.T) {
 		got, code := handle(t, connect.NewError(connect.CodeUnauthenticated, errors.New("x")))
 		if !strings.HasPrefix(got, "authentication failed") || code != output.ExitAuth {
 			t.Errorf("got (%q, %d)", got, code)
+		}
+	})
+
+	t.Run("colored output when color enabled", func(t *testing.T) {
+		prev := color.NoColor
+		color.NoColor = false
+		t.Cleanup(func() { color.NoColor = prev })
+
+		output.SetCommandPath("monitors info")
+		got, code := handle(t, output.UsageErrorf("monitor ID is required"))
+		if code != output.ExitUsage {
+			t.Fatalf("code = %d, want %d", code, output.ExitUsage)
+		}
+		if !strings.Contains(got, "✗ ") || !strings.Contains(got, "monitor ID is required") || !strings.Contains(got, "Run 'openstatus monitors info --help' for usage.") {
+			t.Errorf("unexpected colored output: %q", got)
 		}
 	})
 

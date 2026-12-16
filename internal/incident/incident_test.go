@@ -179,13 +179,13 @@ func Test_FormatUser(t *testing.T) {
 func Test_DisplayStatus(t *testing.T) {
 	t.Parallel()
 
-	if got := incident.DisplayStatus(incidentv1.IncidentStatus_INCIDENT_STATUS_RESOLVED, ""); got != "resolved" {
+	if got := incident.DisplayStatus(incidentv1.IncidentStatus_INCIDENT_STATUS_RESOLVED, ""); got != "● resolved" {
 		t.Errorf("got %q", got)
 	}
-	if got := incident.DisplayStatus(incidentv1.IncidentStatus_INCIDENT_STATUS_RESOLVED, "2026-10-16T12:00:00Z"); got != "resolved (closed)" {
+	if got := incident.DisplayStatus(incidentv1.IncidentStatus_INCIDENT_STATUS_RESOLVED, "2026-10-16T12:00:00Z"); got != "● resolved (closed)" {
 		t.Errorf("got %q", got)
 	}
-	if got := incident.DisplayStatus(incidentv1.IncidentStatus_INCIDENT_STATUS_CANCELED, "2026-10-16T12:00:00Z"); got != "canceled" {
+	if got := incident.DisplayStatus(incidentv1.IncidentStatus_INCIDENT_STATUS_CANCELED, "2026-10-16T12:00:00Z"); got != "● canceled" {
 		t.Errorf("got %q", got)
 	}
 }

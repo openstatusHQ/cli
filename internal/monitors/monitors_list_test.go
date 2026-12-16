@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
+
 	output "github.com/openstatusHQ/cli/internal/cli"
 	"github.com/openstatusHQ/cli/internal/monitors"
 )
@@ -150,6 +152,51 @@ func Test_listMonitors(t *testing.T) {
 		}
 		if strings.Contains(jsonOut, secret) {
 			t.Errorf("ping URL leaked into JSON output:\n%s", jsonOut)
+		}
+	})
+
+	t.Run("Filters by kind and search, and quiet prints IDs", func(t *testing.T) {
+		body := `{
+			"httpMonitors":[{"id":"1","name":"Checkout API","url":"https://api.example.com","active":true}],
+			"tcpMonitors":[{"id":"2","name":"Primary DB","url":"db.example.com:5432","uri":"db.example.com:5432","active":true}],
+			"dnsMonitors":[{"id":"3","name":"Apex DNS","uri":"example.com","active":true}]
+		}`
+		newClient := func() monitorv1connect.MonitorServiceClient {
+			c := &interceptorHTTPClient{
+				f: func(req *http.Request) (*http.Response, error) {
+					return &http.Response{
+						StatusCode: http.StatusOK,
+						Body:       io.NopCloser(strings.NewReader(body)),
+						Header:     http.Header{"Content-Type": []string{"application/json"}},
+					}, nil
+				},
+			}
+			return monitors.NewMonitorClientWithHTTPClient(c.GetHTTPClient(), "test-token")
+		}
+
+		tableOut := captureTable(t, func() {
+			err := monitors.ListMonitorsWithOptions(context.Background(), newClient(), nil, monitors.ListOptions{
+				Kinds:  []string{"http,tcp"},
+				Search: "checkout",
+			}, nil)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+		if !strings.Contains(tableOut, "Checkout API") || strings.Contains(tableOut, "Primary DB") || strings.Contains(tableOut, "Apex DNS") {
+			t.Errorf("unexpected filtered output:\n%s", tableOut)
+		}
+
+		output.SetQuietMode(true)
+		t.Cleanup(func() { output.SetQuietMode(false) })
+		quietOut := captureStdout(t, func() {
+			err := monitors.ListMonitorsWithOptions(context.Background(), newClient(), nil, monitors.ListOptions{}, nil)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+		if strings.TrimSpace(quietOut) != "1\n2\n3" {
+			t.Errorf("quiet output = %q, want %q", quietOut, "1\n2\n3")
 		}
 	})
 }

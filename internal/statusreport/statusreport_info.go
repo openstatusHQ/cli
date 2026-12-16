@@ -9,9 +9,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/status_report/v1/status_reportv1connect"
 	status_reportv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/status_report/v1"
-	"github.com/olekukonko/tablewriter"
-	"github.com/olekukonko/tablewriter/renderer"
-	"github.com/olekukonko/tablewriter/tw"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/auth"
@@ -101,32 +98,6 @@ func GetStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 		return output.PrintJSON(toStatusReportDetail(report, affected, current))
 	}
 
-	fmt.Println(output.Bold("Status Report:"))
-	table := tablewriter.NewTable(os.Stdout,
-		tablewriter.WithRenderer(renderer.NewBlueprint()),
-		tablewriter.WithRendition(tw.Rendition{
-			Symbols: tw.NewSymbolCustom("custom").WithColumn("="),
-			Borders: tw.Border{
-				Top:    tw.Off,
-				Left:   tw.Off,
-				Right:  tw.Off,
-				Bottom: tw.Off,
-			},
-			Settings: tw.Settings{
-				Lines: tw.Lines{
-					ShowHeaderLine: tw.Off,
-					ShowFooterLine: tw.On,
-				},
-				Separators: tw.Separators{
-					BetweenRows:    tw.Off,
-					BetweenColumns: tw.On,
-				},
-			},
-		}),
-		tablewriter.WithRowAlignment(tw.AlignLeft),
-		tablewriter.WithHeaderAlignment(tw.AlignLeft),
-	)
-
 	data := [][]string{
 		{"ID", report.GetId()},
 		{"Title", report.GetTitle()},
@@ -138,8 +109,7 @@ func GetStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 		data = append(data, []string{"Incident", fmt.Sprintf("%s (openstatus inc info %s)", report.GetIncidentId(), report.GetIncidentId())})
 	}
 
-	table.Bulk(data)
-	table.Render()
+	output.RenderKeyValue("Status Report:", data)
 
 	if len(affected) > 0 {
 		printAffectedSection(report, affected, current)

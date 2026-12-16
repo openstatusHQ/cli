@@ -113,6 +113,28 @@ func captureStdout(t *testing.T, f func()) string {
 	return <-done
 }
 
+func captureStderr(t *testing.T, f func()) string {
+	t.Helper()
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("failed to create pipe: %v", err)
+	}
+	original := os.Stderr
+	os.Stderr = w
+	defer func() { os.Stderr = original }()
+
+	done := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(r)
+		done <- string(b)
+	}()
+
+	f()
+	w.Close()
+	return <-done
+}
+
 func withOutputModes(t *testing.T, jsonMode, quiet bool) {
 	t.Helper()
 	output.SetJSONOutput(jsonMode)

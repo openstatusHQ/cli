@@ -76,9 +76,9 @@ func Test_statusColor(t *testing.T) {
 		}
 	})
 
-	t.Run("unknown passes through", func(t *testing.T) {
-		if s := statusColor("unknown"); s != "unknown" {
-			t.Errorf("expected 'unknown', got %q", s)
+	t.Run("unknown returns badge", func(t *testing.T) {
+		if s := statusColor("unknown"); s != "● unknown" {
+			t.Errorf("expected '● unknown', got %q", s)
 		}
 	})
 }

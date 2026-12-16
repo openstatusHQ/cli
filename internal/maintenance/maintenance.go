@@ -6,10 +6,10 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/maintenance/v1/maintenancev1connect"
 	"connectrpc.com/connect"
-	"github.com/fatih/color"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
+	output "github.com/openstatusHQ/cli/internal/cli"
 )
 
 func NewMaintenanceClient(apiKey string) maintenancev1connect.MaintenanceServiceClient {
@@ -52,16 +52,7 @@ func timeWindowStatus(from, to string) string {
 }
 
 func statusColor(s string) string {
-	switch s {
-	case "scheduled":
-		return color.BlueString(s)
-	case "in_progress":
-		return color.YellowString(s)
-	case "completed":
-		return color.GreenString(s)
-	default:
-		return s
-	}
+	return output.StatusBadge(s)
 }
 
 func MaintenanceCmd() *cli.Command {

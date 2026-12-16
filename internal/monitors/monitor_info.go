@@ -10,10 +10,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
 	monitorv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/monitor/v1"
-	"github.com/fatih/color"
-	"github.com/olekukonko/tablewriter"
-	"github.com/olekukonko/tablewriter/renderer"
-	"github.com/olekukonko/tablewriter/tw"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -64,18 +60,7 @@ func monitorStatusToString(s monitorv1.MonitorStatus) string {
 }
 
 func colorizeStatus(status string) string {
-	switch status {
-	case "active":
-		return color.GreenString("● active")
-	case "degraded":
-		return color.YellowString("● degraded")
-	case "error":
-		return color.RedString("● error")
-	case "unknown":
-		return "● unknown"
-	default:
-		return status
-	}
+	return output.StatusBadge(status)
 }
 
 func parseTimeRange(s string) (monitorv1.TimeRange, error) {
@@ -143,33 +128,6 @@ func deriveGlobalStatus(regions []*monitorv1.RegionStatus) string {
 	return "active"
 }
 
-func newBlueprintTable() *tablewriter.Table {
-	return tablewriter.NewTable(os.Stdout,
-		tablewriter.WithRenderer(renderer.NewBlueprint()),
-		tablewriter.WithRendition(tw.Rendition{
-			Symbols: tw.NewSymbolCustom("custom").WithColumn("="),
-			Borders: tw.Border{
-				Top:    tw.Off,
-				Left:   tw.Off,
-				Right:  tw.Off,
-				Bottom: tw.Off,
-			},
-			Settings: tw.Settings{
-				Lines: tw.Lines{
-					ShowHeaderLine: tw.Off,
-					ShowFooterLine: tw.On,
-				},
-				Separators: tw.Separators{
-					BetweenRows:    tw.Off,
-					BetweenColumns: tw.On,
-				},
-			},
-		}),
-		tablewriter.WithRowAlignment(tw.AlignLeft),
-		tablewriter.WithHeaderAlignment(tw.AlignLeft),
-	)
-}
-
 func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string, monitorId string, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool, s *output.Spinner) error {
 	if monitorId == "" {
 		output.StopSpinner(s)
@@ -224,12 +182,16 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 		}
 		regions = monitorConfig.GetGrpc().GetRegions()
 		privateLocationIDs = monitorConfig.GetGrpc().GetPrivateLocationIds()
+	case monitorConfig.HasDns():
+		monitor, err = dnsMonitorToLocal(monitorConfig.GetDns())
+		if err != nil {
+			return err
+		}
+		regions = monitorConfig.GetDns().GetRegions()
+		privateLocationIDs = monitorConfig.GetDns().GetPrivateLocationIds()
 	case monitorConfig.HasHeartbeat():
 		return showHeartbeatMonitorInfo(ctx, client, monitorConfig.GetHeartbeat(), timeRange, timeRangeStr, showPingURL)
 	default:
-		if monitorConfig.HasDns() {
-			return fmt.Errorf("DNS monitors are not yet supported in the CLI. Monitor ID: %s", monitorId)
-		}
 		return output.UsageErrorf("unknown monitor type for monitor ID: %s", monitorId)
 	}
 
@@ -314,10 +276,7 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 		return output.PrintJSON(infoOutput)
 	}
 
-	// Section 1: Monitor config table
-	fmt.Println(output.Bold("Monitor:"))
-	table := newBlueprintTable()
-
+	// Section 1: Monitor config
 	data := [][]string{
 		{"ID", fmt.Sprintf("%d", monitor.ID)},
 	}
@@ -325,7 +284,10 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 		data = append(data, []string{"Status", colorizeStatus(globalStatus)})
 	}
 	data = append(data, []string{"Name", monitor.Name})
-	data = append(data, []string{"Description", monitor.Description})
+	if monitor.Description != "" {
+		data = append(data, []string{"Description", monitor.Description})
+	}
+	data = append(data, []string{"Kind", monitor.JobType})
 	data = append(data, []string{"Endpoint", monitor.URL})
 	if monitor.Method != "" {
 		data = append(data, []string{"Method", monitor.Method})
@@ -357,37 +319,27 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 	}
 
 	if monitor.Body != "" {
-		s := monitor.Body
-		if len(s) > 40 {
-			s = s[:40]
-		}
-		data = append(data, []string{"Body", s})
+		data = append(data, []string{"Body", output.Truncate(monitor.Body, 40)})
 	}
-	table.Bulk(data)
-	table.Render()
+	output.RenderKeyValue("Monitor:", data)
 
-	// Section 2: Assertions table
+	// Section 2: Assertions
 	if len(monitor.Assertions) > 0 {
 		fmt.Println()
-		fmt.Println(output.Bold("Assertions:"))
-		assertionTable := newBlueprintTable()
 		var assertionData [][]string
 		for _, a := range monitor.Assertions {
-			row := []string{a.Type, a.Compare, fmt.Sprintf("%v", a.Target)}
+			val := fmt.Sprintf("%s %v", a.Compare, a.Target)
 			if a.Key != "" {
-				row = append(row, a.Key)
+				val = fmt.Sprintf("%s %s %v", a.Key, a.Compare, a.Target)
 			}
-			assertionData = append(assertionData, row)
+			assertionData = append(assertionData, []string{a.Type, val})
 		}
-		assertionTable.Bulk(assertionData)
-		assertionTable.Render()
+		output.RenderKeyValue("Assertions:", assertionData)
 	}
 
-	// Section 3: Region status table
+	// Section 3: Region status
 	if statusResp != nil && len(statusResp.GetRegions()) > 0 {
 		fmt.Println()
-		fmt.Println(output.Bold("Region Status:"))
-		regionTable := newBlueprintTable()
 		var regionData [][]string
 		for _, rs := range statusResp.GetRegions() {
 			regionData = append(regionData, []string{
@@ -395,15 +347,12 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 				colorizeStatus(monitorStatusToString(rs.GetStatus())),
 			})
 		}
-		regionTable.Bulk(regionData)
-		regionTable.Render()
+		output.RenderKeyValue("Region Status:", regionData)
 	}
 
-	// Section 3: Summary table
+	// Section 4: Summary
 	if summaryResp != nil {
 		fmt.Println()
-		fmt.Println(output.Bold(fmt.Sprintf("Summary (%s):", timeRangeStr)))
-		summaryTable := newBlueprintTable()
 		summaryData := [][]string{
 			{"Total Successful", fmt.Sprintf("%d", summaryResp.GetTotalSuccessful())},
 			{"Total Degraded", fmt.Sprintf("%d", summaryResp.GetTotalDegraded())},
@@ -417,8 +366,7 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 		if summaryResp.GetLastPingAt() != "" {
 			summaryData = append(summaryData, []string{"Last Ping", summaryResp.GetLastPingAt()})
 		}
-		summaryTable.Bulk(summaryData)
-		summaryTable.Render()
+		output.RenderKeyValue(fmt.Sprintf("Summary (%s):", timeRangeStr), summaryData)
 	}
 
 	return nil
@@ -497,13 +445,17 @@ func showHeartbeatMonitorInfo(ctx context.Context, client monitorv1connect.Monit
 		{"ID", fmt.Sprintf("%d", monitor.ID)},
 		{"Status", colorizeStatus(status)},
 		{"Name", monitor.Name},
-		{"Description", monitor.Description},
-		{"Kind", monitor.JobType},
-		{"Period", formatSeconds(monitor.Period)},
-		{"Grace", formatSeconds(monitor.Grace)},
-		{"Last Ping", lastPing},
-		{"Next Due", nextDueLabel(monitor)},
 	}
+	if monitor.Description != "" {
+		data = append(data, []string{"Description", monitor.Description})
+	}
+	data = append(data,
+		[]string{"Kind", monitor.JobType},
+		[]string{"Period", formatSeconds(monitor.Period)},
+		[]string{"Grace", formatSeconds(monitor.Grace)},
+		[]string{"Last Ping", lastPing},
+		[]string{"Next Due", nextDueLabel(monitor)},
+	)
 	if showPingURL {
 		data = append(data, []string{"Ping URL", m.GetPingUrl()})
 	}
@@ -512,24 +464,19 @@ func showHeartbeatMonitorInfo(ctx context.Context, client monitorv1connect.Monit
 		[]string{"Public", fmt.Sprintf("%t", monitor.Public)},
 	)
 
-	fmt.Println(output.Bold("Monitor:"))
-	table := newBlueprintTable()
-	table.Bulk(data)
-	table.Render()
+	output.RenderKeyValue("Monitor:", data)
 
 	if summaryResp != nil {
 		fmt.Println()
-		fmt.Println(output.Bold(fmt.Sprintf("Summary (%s):", timeRangeStr)))
-		summaryTable := newBlueprintTable()
-		summaryTable.Bulk([][]string{
+		output.RenderKeyValue(fmt.Sprintf("Summary (%s):", timeRangeStr), [][]string{
 			{"Successful Pings", fmt.Sprintf("%d", summaryResp.GetTotalSuccessful())},
 			{"Failed Pings", fmt.Sprintf("%d", summaryResp.GetTotalFailed())},
 		})
-		summaryTable.Render()
 	}
 
 	if !showPingURL && !output.IsQuiet() {
-		fmt.Println("\nRun with --show-ping-url to reveal the ping URL.")
+		fmt.Println()
+		output.PrintHint("Run with --show-ping-url to reveal the ping URL.")
 	}
 
 	return nil
@@ -551,7 +498,7 @@ func nextDueLabel(m Monitor) string {
 func GetMonitorInfoCmd() *cli.Command {
 	monitorInfoCmd := cli.Command{
 		Name:  "info",
-		Usage: "Get a monitor information",
+		Usage: "Get monitor details, live status, and metrics",
 		UsageText: `openstatus monitors info <MonitorID>
   openstatus monitors info 12345
   openstatus monitors info 12345 --time-range 7d

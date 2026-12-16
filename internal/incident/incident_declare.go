@@ -34,14 +34,14 @@ func validateTitle(title string) error {
 		return output.UsageErrorf("title cannot be empty")
 	}
 	if utf8.RuneCountInString(title) > maxTitleLen {
-		return fmt.Errorf("title is too long: maximum %d characters", maxTitleLen)
+		return output.UsageErrorf("title is too long: maximum %d characters", maxTitleLen)
 	}
 	return nil
 }
 
 func validateSummary(summary string) error {
 	if utf8.RuneCountInString(summary) > maxSummaryLen {
-		return fmt.Errorf("summary is too long: maximum %d characters", maxSummaryLen)
+		return output.UsageErrorf("summary is too long: maximum %d characters", maxSummaryLen)
 	}
 	return nil
 }

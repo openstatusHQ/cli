@@ -1,8 +1,13 @@
 package cmd_test
 
 import (
+	"bytes"
+	"context"
 	"testing"
 
+	"github.com/urfave/cli/v3"
+
+	"github.com/openstatusHQ/cli/internal/auth"
 	"github.com/openstatusHQ/cli/internal/cmd"
 	"github.com/openstatusHQ/cli/internal/version"
 )
@@ -81,6 +86,52 @@ func Test_NewApp(t *testing.T) {
 
 		if app.Description == "" {
 			t.Error("Expected non-empty description")
+		}
+	})
+}
+
+func Test_AccessTokenFlagPositions(t *testing.T) {
+	t.Run("root flag before subcommand resolves token", func(t *testing.T) {
+		app := cmd.NewApp()
+		app.Writer = &bytes.Buffer{}
+		app.ErrWriter = &bytes.Buffer{}
+		var resolved string
+		for _, c := range app.Commands {
+			if c.Name == "whoami" {
+				c.Action = func(ctx context.Context, sub *cli.Command) error {
+					var err error
+					resolved, err = auth.ResolveAccessToken(ctx, sub)
+					return err
+				}
+			}
+		}
+		if err := app.Run(context.Background(), []string{"openstatus", "-t", "root-tok", "whoami"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if resolved != "root-tok" {
+			t.Errorf("resolved = %q, want %q", resolved, "root-tok")
+		}
+	})
+
+	t.Run("subcommand flag after subcommand resolves token", func(t *testing.T) {
+		app := cmd.NewApp()
+		app.Writer = &bytes.Buffer{}
+		app.ErrWriter = &bytes.Buffer{}
+		var resolved string
+		for _, c := range app.Commands {
+			if c.Name == "whoami" {
+				c.Action = func(ctx context.Context, sub *cli.Command) error {
+					var err error
+					resolved, err = auth.ResolveAccessToken(ctx, sub)
+					return err
+				}
+			}
+		}
+		if err := app.Run(context.Background(), []string{"openstatus", "whoami", "-t", "sub-tok"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if resolved != "sub-tok" {
+			t.Errorf("resolved = %q, want %q", resolved, "sub-tok")
 		}
 	})
 }

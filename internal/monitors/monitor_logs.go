@@ -10,8 +10,6 @@ import (
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
 	monitorv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/monitor/v1"
 	"connectrpc.com/connect"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/auth"
@@ -66,16 +64,7 @@ func triggerToString(t monitorv1.HTTPResponseLogTrigger) string {
 }
 
 func colorizeRequestStatus(status string) string {
-	switch status {
-	case "success":
-		return color.GreenString("● success")
-	case "error":
-		return color.RedString("● error")
-	case "degraded":
-		return color.YellowString("● degraded")
-	default:
-		return "● " + status
-	}
+	return output.StatusBadge(status)
 }
 
 func formatUnixMillis(ms int64) string {
@@ -184,18 +173,19 @@ func ListMonitorResponseLogs(
 		})
 	}
 
-	if len(entries) == 0 {
-		if !output.IsQuiet() {
-			fmt.Println("No response logs found")
+	if output.IsQuiet() {
+		for _, e := range entries {
+			fmt.Println(e.ID)
 		}
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
+	if len(entries) == 0 {
+		fmt.Println("No response logs found")
+		return nil
+	}
 
-	tbl := table.New("ID", "Status", "Code", "Latency (ms)", "Region", "Timestamp")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable("ID", "Status", "Code", "Latency (ms)", "Region", "Timestamp")
 
 	for _, e := range entries {
 		tbl.AddRow(e.ID, colorizeRequestStatus(e.RequestStatus), e.StatusCode, e.Latency, e.Region, e.Timestamp)
@@ -204,7 +194,7 @@ func ListMonitorResponseLogs(
 	tbl.Print()
 
 	if pagination != nil && pagination.HasMore {
-		fmt.Fprintf(os.Stderr, "Showing %d results. Use --offset %d to see the next page.\n", len(entries), pagination.NextOffset)
+		output.PaginationHint("Showing %d results. Use --offset %d to see the next page.", len(entries), pagination.NextOffset)
 	}
 
 	return nil

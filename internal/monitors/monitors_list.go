@@ -4,12 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
+	"slices"
 	"strings"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -28,7 +26,53 @@ type monitorListEntry struct {
 	privateLocationIDs []string
 }
 
+// ListOptions filters monitors returned by ListMonitorsWithOptions.
+type ListOptions struct {
+	ShowAll bool
+	Kinds   []string
+	Search  string
+}
+
+var validMonitorKinds = map[string]bool{
+	"http":      true,
+	"tcp":       true,
+	"dns":       true,
+	"icmp":      true,
+	"grpc":      true,
+	"heartbeat": true,
+}
+
+func parseKindFilter(raw []string) (map[string]bool, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	allowed := make(map[string]bool)
+	for _, item := range raw {
+		for _, k := range output.SplitList(item) {
+			k = strings.ToLower(k)
+			if !validMonitorKinds[k] {
+				return nil, output.UsageErrorf("invalid --kind %q: must be one of http, tcp, dns, icmp, grpc, heartbeat", k)
+			}
+			allowed[k] = true
+		}
+	}
+	if len(allowed) == 0 {
+		return nil, nil
+	}
+	return allowed, nil
+}
+
 func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceClient, resolver PrivateLocationResolver, showAll bool, s *output.Spinner) error {
+	return ListMonitorsWithOptions(ctx, client, resolver, ListOptions{ShowAll: showAll}, s)
+}
+
+func ListMonitorsWithOptions(ctx context.Context, client monitorv1connect.MonitorServiceClient, resolver PrivateLocationResolver, opts ListOptions, s *output.Spinner) error {
+	kindFilter, err := parseKindFilter(opts.Kinds)
+	if err != nil {
+		output.StopSpinner(s)
+		return err
+	}
+
 	resp, err := api.ListAllMonitors(ctx, client)
 	output.StopSpinner(s)
 	if err != nil {
@@ -38,7 +82,7 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 	var entries []monitorListEntry
 
 	for _, monitor := range resp.GetHttpMonitors() {
-		if monitor.GetActive() || showAll {
+		if monitor.GetActive() || opts.ShowAll {
 			entries = append(entries, monitorListEntry{
 				ID:                 monitor.GetId(),
 				Name:               monitor.GetName(),
@@ -50,7 +94,7 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 	}
 
 	for _, monitor := range resp.GetTcpMonitors() {
-		if monitor.GetActive() || showAll {
+		if monitor.GetActive() || opts.ShowAll {
 			entries = append(entries, monitorListEntry{
 				ID:                 monitor.GetId(),
 				Name:               monitor.GetName(),
@@ -62,7 +106,7 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 	}
 
 	for _, monitor := range resp.GetDnsMonitors() {
-		if monitor.GetActive() || showAll {
+		if monitor.GetActive() || opts.ShowAll {
 			entries = append(entries, monitorListEntry{
 				ID:                 monitor.GetId(),
 				Name:               monitor.GetName(),
@@ -74,7 +118,7 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 	}
 
 	for _, monitor := range resp.GetIcmpMonitors() {
-		if monitor.GetActive() || showAll {
+		if monitor.GetActive() || opts.ShowAll {
 			entries = append(entries, monitorListEntry{
 				ID:                 monitor.GetId(),
 				Name:               monitor.GetName(),
@@ -86,7 +130,7 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 	}
 
 	for _, monitor := range resp.GetGrpcMonitors() {
-		if monitor.GetActive() || showAll {
+		if monitor.GetActive() || opts.ShowAll {
 			entries = append(entries, monitorListEntry{
 				ID:                 monitor.GetId(),
 				Name:               monitor.GetName(),
@@ -100,13 +144,28 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 	// URL stays empty for heartbeat monitors: OpenStatus never calls the job, and the
 	// ping URL works without authentication, so it must not end up in terminal output.
 	for _, monitor := range resp.GetHeartbeatMonitors() {
-		if monitor.GetActive() || showAll {
+		if monitor.GetActive() || opts.ShowAll {
 			entries = append(entries, monitorListEntry{
 				ID:   monitor.GetId(),
 				Name: monitor.GetName(),
 				Kind: "heartbeat",
 			})
 		}
+	}
+
+	if len(kindFilter) > 0 || opts.Search != "" {
+		needle := strings.ToLower(strings.TrimSpace(opts.Search))
+		entries = slices.DeleteFunc(entries, func(e monitorListEntry) bool {
+			if len(kindFilter) > 0 && !kindFilter[e.Kind] {
+				return true
+			}
+			if needle != "" {
+				return !strings.Contains(strings.ToLower(e.Name), needle) &&
+					!strings.Contains(strings.ToLower(e.URL), needle) &&
+					!strings.Contains(strings.ToLower(e.ID), needle)
+			}
+			return false
+		})
 	}
 
 	// The private-location column is only rendered when something is attached, so workspaces
@@ -121,7 +180,7 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 	if hasPrivateLocations && resolver != nil {
 		resolved, err := resolver(ctx, allIDs)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "Warning: could not resolve private locations:", err)
+			output.PrintWarning("could not resolve private locations: %v", err)
 		}
 		refs = resolved
 	}
@@ -138,16 +197,24 @@ func ListMonitors(ctx context.Context, client monitorv1connect.MonitorServiceCli
 		return output.PrintJSON(entries)
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
+	if output.IsQuiet() {
+		for _, e := range entries {
+			fmt.Println(e.ID)
+		}
+		return nil
+	}
+
+	if len(entries) == 0 {
+		fmt.Println("No monitors found")
+		return nil
+	}
 
 	columns := []any{"ID", "Name", "Url", "Kind"}
 	if hasPrivateLocations {
 		columns = append(columns, "Private Locations")
 	}
 
-	tbl := table.New(columns...)
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable(columns...)
 
 	for _, e := range entries {
 		url := e.URL
@@ -192,11 +259,21 @@ func GetMonitorsListCmd() *cli.Command {
 		Description: `List all monitors. The list shows all your monitors attached to your workspace.
 It displays the ID, name, URL, and kind of each monitor.`,
 		UsageText: `openstatus monitors list
-  openstatus monitors list --all`,
+  openstatus monitors list --all
+  openstatus monitors list --kind http,tcp --search api`,
 		Flags: []cli.Flag{
 			&cli.BoolFlag{
 				Name:  "all",
 				Usage: "List all monitors including inactive ones",
+			},
+			&cli.StringSliceFlag{
+				Name:  "kind",
+				Usage: "Filter by monitor kind: http, tcp, dns, icmp, grpc, heartbeat (repeatable or comma-separated)",
+			},
+			&cli.StringFlag{
+				Name:    "search",
+				Aliases: []string{"s"},
+				Usage:   "Filter monitors by name, URL, or ID",
 			},
 			&cli.StringFlag{
 				Name:    "access-token",
@@ -210,16 +287,14 @@ It displays the ID, name, URL, and kind of each monitor.`,
 			if err != nil {
 				return err
 			}
-			if !output.IsQuiet() && !output.IsJSONOutput() {
-				fmt.Println("List of all monitors")
+			opts := ListOptions{
+				ShowAll: cmd.Bool("all"),
+				Kinds:   cmd.StringSlice("kind"),
+				Search:  cmd.String("search"),
 			}
 			s := output.StartSpinner("Fetching monitors...")
 			client := NewMonitorClient(apiKey)
-			err = ListMonitors(ctx, client, newPrivateLocationResolver(api.DefaultHTTPClient, apiKey), cmd.Bool("all"), s)
-			if err != nil {
-				return err
-			}
-			return nil
+			return ListMonitorsWithOptions(ctx, client, newPrivateLocationResolver(api.DefaultHTTPClient, apiKey), opts, s)
 		},
 	}
 	return &monitorsListCmd

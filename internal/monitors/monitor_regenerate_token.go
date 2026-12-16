@@ -80,16 +80,14 @@ func renderRegeneratedToken(m *monitorv1.HeartbeatMonitor) error {
 		return nil
 	}
 
-	fmt.Println(output.Bold("Ping URL regenerated:"))
-	tbl := newBlueprintTable()
-	tbl.Bulk([][]string{
+	output.RenderKeyValue("Ping URL regenerated:", [][]string{
 		{"ID", m.GetId()},
 		{"Name", m.GetName()},
 		{"Ping URL", m.GetPingUrl()},
 	})
-	tbl.Render()
 
-	fmt.Println("\nThe previous URL no longer works. Update your job to use the new one.")
+	fmt.Println()
+	output.PrintHint("The previous URL no longer works. Update your job to use the new one.")
 	return nil
 }
 

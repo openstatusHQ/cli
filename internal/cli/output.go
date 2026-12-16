@@ -60,7 +60,15 @@ func Bold(s string) string {
 }
 
 func InitColorSettings(noColorFlag bool) {
-	if noColorFlag || os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" || !IsTerminal() {
+	if noColorFlag || os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
+		color.NoColor = true
+		return
+	}
+	if os.Getenv("FORCE_COLOR") != "" || os.Getenv("CLICOLOR_FORCE") != "" {
+		color.NoColor = false
+		return
+	}
+	if !IsTerminal() {
 		color.NoColor = true
 	}
 }

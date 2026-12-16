@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -78,9 +78,9 @@ func MonitorTrigger(ctx context.Context, httpClient *http.Client, apiKey string,
 
 	switch {
 	case res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden:
-		return runMonitorResult{}, fmt.Errorf("authentication failed (HTTP %d). Check your API token", res.StatusCode)
+		return runMonitorResult{}, output.NewError(output.KindUnauthenticated, "authentication failed (HTTP %d). Check your API token", res.StatusCode)
 	case res.StatusCode == http.StatusNotFound:
-		return runMonitorResult{}, fmt.Errorf("monitor %s not found", monitorId)
+		return runMonitorResult{}, output.NewError(output.KindNotFound, "monitor %s not found", monitorId)
 	case res.StatusCode != http.StatusOK:
 		return runMonitorResult{}, fmt.Errorf("failed to trigger monitor test (HTTP %d)", res.StatusCode)
 	}
@@ -154,28 +154,17 @@ func MonitorTrigger(ctx context.Context, httpClient *http.Client, apiKey string,
 // printMonitorResult prints a single monitor's results to stdout.
 func printMonitorResult(res runMonitorResult) {
 	fmt.Println(output.Bold(fmt.Sprintf("Monitor: %s", res.MonitorID)))
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
-
-	tbl := table.New("Region", "Latency (ms)", "Status")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable("Region", "Latency (ms)", "Status")
 
 	for _, entry := range res.Results {
-		switch entry.Status {
-		case "fail":
-			tbl.AddRow(entry.Region, entry.Latency, color.RedString("fail"))
-		case "pass":
-			tbl.AddRow(entry.Region, entry.Latency, color.GreenString("pass"))
-		default:
-			tbl.AddRow(entry.Region, entry.Latency, color.YellowString(entry.Status))
-		}
+		tbl.AddRow(entry.Region, entry.Latency, output.StatusBadge(entry.Status))
 	}
 	tbl.Print()
 
 	if res.failed() {
 		fmt.Println(color.RedString("Some regions failed or could not be verified"))
 	} else {
-		fmt.Println(color.GreenString("All regions passed"))
+		output.PrintSuccess("All regions passed")
 	}
 	fmt.Println()
 }
@@ -215,13 +204,12 @@ tests:
 			}
 			size := len(conf.Tests.Ids)
 
-			if !output.IsQuiet() && !output.IsJSONOutput() {
-				fmt.Print("Tests are running\n\n")
-			}
+			s := output.StartSpinner(fmt.Sprintf("Running %d monitor tests...", size))
 
 			// Each goroutine writes only its own index, so no locking is needed.
 			results := make([]runMonitorResult, size)
 			errs := make([]error, size)
+			var completed atomic.Int32
 			var wg sync.WaitGroup
 			for i, id := range conf.Tests.Ids {
 				wg.Go(func() {
@@ -232,9 +220,12 @@ tests:
 						res = runMonitorResult{MonitorID: monitorID, Results: []runRegionResult{}, Error: err.Error()}
 					}
 					results[i] = res
+					done := completed.Add(1)
+					output.UpdateSpinner(s, fmt.Sprintf("Running monitor tests (%d/%d complete)...", done, size))
 				})
 			}
 			wg.Wait()
+			output.StopSpinner(s)
 
 			var hasErrors bool
 			for _, r := range results {
@@ -248,7 +239,7 @@ tests:
 				if err := output.PrintJSON(results); err != nil {
 					return err
 				}
-			} else {
+			} else if !output.IsQuiet() {
 				for _, r := range results {
 					if r.Error != "" {
 						fmt.Printf("Monitor %s: %s\n\n", r.MonitorID, r.Error)

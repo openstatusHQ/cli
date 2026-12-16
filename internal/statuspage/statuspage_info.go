@@ -11,11 +11,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/status_page/v1/status_pagev1connect"
 	status_pagev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/status_page/v1"
-	"github.com/fatih/color"
-	"github.com/olekukonko/tablewriter"
-	"github.com/olekukonko/tablewriter/renderer"
-	"github.com/olekukonko/tablewriter/tw"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/auth"
@@ -127,32 +122,6 @@ func GetStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPa
 		return output.PrintJSON(detail)
 	}
 
-	fmt.Println(output.Bold("Status Page:"))
-	tbl := tablewriter.NewTable(os.Stdout,
-		tablewriter.WithRenderer(renderer.NewBlueprint()),
-		tablewriter.WithRendition(tw.Rendition{
-			Symbols: tw.NewSymbolCustom("custom").WithColumn("="),
-			Borders: tw.Border{
-				Top:    tw.Off,
-				Left:   tw.Off,
-				Right:  tw.Off,
-				Bottom: tw.Off,
-			},
-			Settings: tw.Settings{
-				Lines: tw.Lines{
-					ShowHeaderLine: tw.Off,
-					ShowFooterLine: tw.On,
-				},
-				Separators: tw.Separators{
-					BetweenRows:    tw.Off,
-					BetweenColumns: tw.On,
-				},
-			},
-		}),
-		tablewriter.WithRowAlignment(tw.AlignLeft),
-		tablewriter.WithHeaderAlignment(tw.AlignLeft),
-	)
-
 	data := [][]string{
 		{"ID", page.GetId()},
 		{"Title", page.GetTitle()},
@@ -178,20 +147,19 @@ func GetStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPa
 		data = append(data, []string{"Contact URL", page.GetContactUrl()})
 	}
 
-	tbl.Bulk(data)
-	tbl.Render()
+	output.RenderKeyValue("Status Page:", data)
 
 	if len(comps) > 0 {
 		fmt.Println(output.Bold("\nComponents:"))
 
-		headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-		columnFmt := color.New(color.FgYellow).SprintfFunc()
-
-		compTbl := table.New("Name", "Type", "Group")
-		compTbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+		compTbl := output.NewTable("ID", "Name", "Type", "Group")
 
 		for _, c := range comps {
-			compTbl.AddRow(c.Name, c.Type, c.Group)
+			group := c.Group
+			if group == "" {
+				group = "—"
+			}
+			compTbl.AddRow(c.ID, c.Name, c.Type, group)
 		}
 
 		compTbl.Print()

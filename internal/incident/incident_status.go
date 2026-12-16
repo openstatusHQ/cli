@@ -44,7 +44,7 @@ func needsConfirmation(status string, autoAccept bool) bool {
 
 func validateNote(note string) error {
 	if utf8.RuneCountInString(note) > maxNoteLen {
-		return fmt.Errorf("note is too long: maximum %d characters", maxNoteLen)
+		return output.UsageErrorf("note is too long: maximum %d characters", maxNoteLen)
 	}
 	return nil
 }

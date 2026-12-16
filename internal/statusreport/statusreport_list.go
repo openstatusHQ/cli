@@ -7,8 +7,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/status_report/v1/status_reportv1connect"
 	status_reportv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/status_report/v1"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -75,16 +73,19 @@ func ListStatusReports(ctx context.Context, client status_reportv1connect.Status
 		return output.PrintJSON(entries)
 	}
 
+	if output.IsQuiet() {
+		for _, r := range reports {
+			fmt.Println(r.GetId())
+		}
+		return nil
+	}
+
 	if len(reports) == 0 {
 		fmt.Println("No status reports found")
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
-
-	tbl := table.New("ID", "Title", "Status", "Created", "Updated")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable("ID", "Title", "Status", "Created", "Updated")
 
 	for _, r := range reports {
 		tbl.AddRow(

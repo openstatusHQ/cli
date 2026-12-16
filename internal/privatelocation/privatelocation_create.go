@@ -95,19 +95,17 @@ func renderCreated(location *private_locationv1.PrivateLocation) error {
 		return nil
 	}
 
-	fmt.Println(output.Bold("Private location created:"))
-	tbl := newBlueprintTable()
-	tbl.Bulk([][]string{
+	output.RenderKeyValue("Private location created:", [][]string{
 		{"ID", location.GetId()},
 		{"Name", location.GetName()},
 		{"Monitors", fmt.Sprintf("%d", len(location.GetMonitorIds()))},
 		{"Metadata", formatMetadata(location.GetMetadata())},
 		{"Token", location.GetToken()},
 	})
-	tbl.Render()
 
-	fmt.Println("\nStore this token securely. Retrieve it again with:")
-	fmt.Printf("  openstatus pl info %s --show-token\n", location.GetId())
+	fmt.Println()
+	output.PrintHint("Store this token securely. Retrieve it again with:")
+	output.PrintHint("  openstatus pl info %s --show-token", location.GetId())
 
 	return nil
 }

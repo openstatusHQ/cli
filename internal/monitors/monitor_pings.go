@@ -10,8 +10,6 @@ import (
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
 	monitorv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/monitor/v1"
 	"connectrpc.com/connect"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/auth"
@@ -85,14 +83,7 @@ func stringToHeartbeatPingKind(s string) (monitorv1.HeartbeatPingKind, error) {
 }
 
 func colorizePingKind(kind string) string {
-	switch kind {
-	case "success":
-		return color.GreenString("● success")
-	case "fail":
-		return color.RedString("● fail")
-	default:
-		return "● " + kind
-	}
+	return output.StatusBadge(kind)
 }
 
 // parsePingKinds drops the filter when both kinds are asked for, since that is every ping.
@@ -242,25 +233,26 @@ func ListHeartbeatPings(ctx context.Context, client monitorv1connect.MonitorServ
 		return output.PrintJSON(result)
 	}
 
-	if len(result.Pings) == 0 {
-		if !output.IsQuiet() {
-			fmt.Println("No pings found")
+	if output.IsQuiet() {
+		for _, p := range result.Pings {
+			fmt.Println(p.ID)
 		}
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
+	if len(result.Pings) == 0 {
+		fmt.Println("No pings found")
+		return nil
+	}
 
-	tbl := table.New("Time", "Kind", "Method", "IP", "User-Agent")
-	tbl.WithWriter(os.Stdout).WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTableTo(os.Stdout, "Time", "Kind", "Method", "IP", "User-Agent")
 	for _, p := range result.Pings {
 		tbl.AddRow(p.Timestamp, colorizePingKind(p.Kind), p.Method, orDash(p.IP), orDash(p.UserAgent))
 	}
 	tbl.Print()
 
 	if result.NextCursor != "" {
-		fmt.Fprintf(os.Stderr, "Showing %d results. Use --cursor %s to see the next page.\n", len(result.Pings), result.NextCursor)
+		output.PaginationHint("Showing %d results. Use --cursor %s to see the next page.", len(result.Pings), result.NextCursor)
 	}
 
 	return nil

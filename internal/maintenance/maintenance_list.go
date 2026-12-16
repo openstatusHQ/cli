@@ -7,8 +7,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/maintenance/v1/maintenancev1connect"
 	maintenancev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/maintenance/v1"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -67,16 +65,19 @@ func ListMaintenances(ctx context.Context, client maintenancev1connect.Maintenan
 		return output.PrintJSON(entries)
 	}
 
+	if output.IsQuiet() {
+		for _, m := range maintenances {
+			fmt.Println(m.GetId())
+		}
+		return nil
+	}
+
 	if len(maintenances) == 0 {
 		fmt.Println("No maintenances found")
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
-
-	tbl := table.New("ID", "Title", "Status", "From", "To")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable("ID", "Title", "Status", "From", "To")
 
 	for _, m := range maintenances {
 		tbl.AddRow(

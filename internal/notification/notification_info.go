@@ -9,9 +9,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/notification/v1/notificationv1connect"
 	notificationv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/notification/v1"
-	"github.com/olekukonko/tablewriter"
-	"github.com/olekukonko/tablewriter/renderer"
-	"github.com/olekukonko/tablewriter/tw"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/auth"
@@ -170,32 +167,6 @@ func GetNotificationInfo(ctx context.Context, client notificationv1connect.Notif
 		return output.PrintJSON(detail)
 	}
 
-	fmt.Println(output.Bold("Notification:"))
-	tbl := tablewriter.NewTable(os.Stdout,
-		tablewriter.WithRenderer(renderer.NewBlueprint()),
-		tablewriter.WithRendition(tw.Rendition{
-			Symbols: tw.NewSymbolCustom("custom").WithColumn("="),
-			Borders: tw.Border{
-				Top:    tw.Off,
-				Left:   tw.Off,
-				Right:  tw.Off,
-				Bottom: tw.Off,
-			},
-			Settings: tw.Settings{
-				Lines: tw.Lines{
-					ShowHeaderLine: tw.Off,
-					ShowFooterLine: tw.On,
-				},
-				Separators: tw.Separators{
-					BetweenRows:    tw.Off,
-					BetweenColumns: tw.On,
-				},
-			},
-		}),
-		tablewriter.WithRowAlignment(tw.AlignLeft),
-		tablewriter.WithHeaderAlignment(tw.AlignLeft),
-	)
-
 	data := [][]string{
 		{"ID", n.GetId()},
 		{"Name", n.GetName()},
@@ -214,8 +185,7 @@ func GetNotificationInfo(ctx context.Context, client notificationv1connect.Notif
 	data = append(data, []string{"Created At", output.FormatTimestamp(n.GetCreatedAt())})
 	data = append(data, []string{"Updated At", output.FormatTimestamp(n.GetUpdatedAt())})
 
-	tbl.Bulk(data)
-	tbl.Render()
+	output.RenderKeyValue("Notification:", data)
 
 	return nil
 }

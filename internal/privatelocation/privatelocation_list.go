@@ -6,8 +6,6 @@ import (
 	"net/http"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/private_location/v1/private_locationv1connect"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -48,18 +46,19 @@ func ListPrivateLocations(ctx context.Context, client private_locationv1connect.
 		return output.PrintJSON(entries)
 	}
 
-	if len(locations) == 0 {
-		if !output.IsQuiet() {
-			fmt.Println("No private locations found")
+	if output.IsQuiet() {
+		for _, l := range locations {
+			fmt.Println(l.GetId())
 		}
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
+	if len(locations) == 0 {
+		fmt.Println("No private locations found")
+		return nil
+	}
 
-	tbl := table.New("ID", "Name", "Status", "Monitors", "Last Seen")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable("ID", "Name", "Status", "Monitors", "Last Seen")
 
 	for _, l := range locations {
 		tbl.AddRow(
@@ -73,8 +72,8 @@ func ListPrivateLocations(ctx context.Context, client private_locationv1connect.
 
 	tbl.Print()
 
-	if total := int(total); total > len(locations) && !output.IsQuiet() {
-		fmt.Printf("\nShowing %d of %d. Use --limit to see more.\n", len(locations), total)
+	if total := int(total); total > len(locations) {
+		output.PaginationHint("Showing %d of %d. Use --limit to see more.", len(locations), total)
 	}
 
 	return nil

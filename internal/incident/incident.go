@@ -8,19 +8,14 @@ import (
 	"net/http"
 	"net/mail"
 	"os"
-	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/incident/v1/incidentv1connect"
 	incidentv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/incident/v1"
 	"connectrpc.com/connect"
 	"github.com/fatih/color"
 	"github.com/mattn/go-isatty"
-	"github.com/olekukonko/tablewriter"
-	"github.com/olekukonko/tablewriter/renderer"
-	"github.com/olekukonko/tablewriter/tw"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -113,18 +108,7 @@ func statusToString(s incidentv1.IncidentStatus) string {
 }
 
 func statusColor(s string) string {
-	switch s {
-	case "open":
-		return color.RedString(s)
-	case "mitigated":
-		return color.YellowString(s)
-	case "resolved":
-		return color.GreenString(s)
-	case "canceled":
-		return color.New(color.Faint).Sprint(s)
-	default:
-		return s
-	}
+	return output.StatusBadge(s)
 }
 
 func statusesToStrings(statuses []incidentv1.IncidentStatus) []string {
@@ -381,13 +365,6 @@ func trimTrailingNewline(s string) string {
 	return strings.TrimSuffix(strings.TrimSuffix(s, "\n"), "\r")
 }
 
-var ansiEscape = regexp.MustCompile(`\x1b\[[0-9;]*m`)
-
-// visibleWidth ignores ANSI color codes so colored table cells stay aligned.
-func visibleWidth(s string) int {
-	return utf8.RuneCountInString(ansiEscape.ReplaceAllString(s, ""))
-}
-
 func nextStepHint(inc *incidentv1.Incident) string {
 	if inc.GetClosedAt() != "" {
 		return ""
@@ -413,38 +390,11 @@ func renderIncidentResult(inc *incidentv1.Incident, success string) error {
 		fmt.Println(inc.GetId())
 		return nil
 	}
-	fmt.Println(success)
+	output.PrintSuccess("%s", success)
 	if hint := nextStepHint(inc); hint != "" {
-		fmt.Println(hint)
+		output.PrintHint("%s", hint)
 	}
 	return nil
-}
-
-func newBlueprintTable() *tablewriter.Table {
-	return tablewriter.NewTable(os.Stdout,
-		tablewriter.WithRenderer(renderer.NewBlueprint()),
-		tablewriter.WithRendition(tw.Rendition{
-			Symbols: tw.NewSymbolCustom("custom").WithColumn("="),
-			Borders: tw.Border{
-				Top:    tw.Off,
-				Left:   tw.Off,
-				Right:  tw.Off,
-				Bottom: tw.Off,
-			},
-			Settings: tw.Settings{
-				Lines: tw.Lines{
-					ShowHeaderLine: tw.Off,
-					ShowFooterLine: tw.On,
-				},
-				Separators: tw.Separators{
-					BetweenRows:    tw.Off,
-					BetweenColumns: tw.On,
-				},
-			},
-		}),
-		tablewriter.WithRowAlignment(tw.AlignLeft),
-		tablewriter.WithHeaderAlignment(tw.AlignLeft),
-	)
 }
 
 func accessTokenFlag() cli.Flag {

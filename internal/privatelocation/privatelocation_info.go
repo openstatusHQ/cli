@@ -109,9 +109,6 @@ func GetPrivateLocationInfo(ctx context.Context, httpClient *http.Client, apiKey
 		})
 	}
 
-	fmt.Println(output.Bold("Private Location:"))
-	tbl := newBlueprintTable()
-
 	data := [][]string{
 		{"ID", location.GetId()},
 		{"Name", location.GetName()},
@@ -122,11 +119,11 @@ func GetPrivateLocationInfo(ctx context.Context, httpClient *http.Client, apiKey
 		{"Token", token},
 	}
 
-	tbl.Bulk(data)
-	tbl.Render()
+	output.RenderKeyValue("Private Location:", data)
 
 	if !showToken && location.GetToken() != "" && !output.IsQuiet() {
-		fmt.Printf("\nRun with --show-token to reveal the agent token.\n")
+		fmt.Println()
+		output.PrintHint("Run with --show-token to reveal the agent token.")
 	}
 
 	return nil

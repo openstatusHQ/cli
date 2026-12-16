@@ -34,7 +34,7 @@ func NewApp() *cli.Command {
 		Suggest:                    true,
 		EnableShellCompletion:      true,
 		ShellCompletionCommandName: internalCompletionCmdName,
-		Usage:                 "Monitor your services, respond to incidents, and keep your users informed",
+		Usage:                      "Monitor your services, respond to incidents, and keep your users informed",
 		Description: `OpenStatus CLI brings the whole incident lifecycle to your terminal:
 
   Monitor      Check your endpoints from 28 regions and manage monitors as code

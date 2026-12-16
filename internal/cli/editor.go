@@ -115,7 +115,7 @@ func EditInEditor(initial, ext string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	cmd := exec.Command(parts[0], append(parts[1:], path)...)
+	cmd := exec.Command(parts[0], append(parts[1:], path)...) //nolint:gosec // G204: launching user-configured $VISUAL/$EDITOR is intentional
 	cmd.Stdin = os.Stdin
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

@@ -12,6 +12,7 @@ import (
 
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 // TriggerMonitor triggers a monitor using the SDK
@@ -65,8 +66,14 @@ func GetMonitorsTriggerCmd() *cli.Command {
 				return err
 			}
 			monitorId := cmd.Args().Get(0)
-			s := output.StartSpinner("Triggering monitor...")
 			client := NewMonitorClient(apiKey)
+			if monitorId == "" && wizard.CanPrompt() {
+				monitorId, err = pickMonitorID(ctx, client, false)
+				if err != nil {
+					return err
+				}
+			}
+			s := output.StartSpinner("Triggering monitor...")
 			err = TriggerMonitor(ctx, client, monitorId, s)
 			if err != nil {
 				return err

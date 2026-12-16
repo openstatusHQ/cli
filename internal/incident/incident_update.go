@@ -76,10 +76,11 @@ func buildUpdateRequest(id string, p UpdateParams) (*incidentv1.UpdateIncidentRe
 		req.SetClearCommander(true)
 	}
 	if p.StartedAt != nil {
-		if err := validateTimestamp("--started-at", *p.StartedAt); err != nil {
+		startedAt, err := resolveTimestamp("--started-at", *p.StartedAt)
+		if err != nil {
 			return nil, err
 		}
-		req.SetStartedAt(*p.StartedAt)
+		req.SetStartedAt(startedAt)
 	}
 	return req, nil
 }
@@ -148,7 +149,7 @@ func GetIncidentUpdateCmd() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "started-at",
-				Usage: "New start of impact (RFC 3339)",
+				Usage: "New start of impact (RFC 3339 or relative, e.g. 30m, 2h, now)",
 			},
 		},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {

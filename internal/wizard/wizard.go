@@ -3,10 +3,13 @@ package wizard
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/charmbracelet/huh"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/fatih/color"
+
+	output "github.com/openstatusHQ/cli/internal/cli"
 )
 
 func NotEmpty(fieldName string) func(string) error {
@@ -18,10 +21,24 @@ func NotEmpty(fieldName string) func(string) error {
 	}
 }
 
+// Theme returns an OpenStatus-styled huh theme that respects --no-color / NO_COLOR.
+func Theme() *huh.Theme {
+	if color.NoColor {
+		return huh.ThemeBase()
+	}
+	t := huh.ThemeCharm()
+	emerald := lipgloss.Color("#10B981")
+	cyan := lipgloss.Color("#06B6D4")
+	t.Focused.Title = t.Focused.Title.Foreground(emerald).Bold(true)
+	t.Focused.SelectSelector = t.Focused.SelectSelector.Foreground(cyan)
+	t.Focused.SelectedOption = t.Focused.SelectedOption.Foreground(emerald)
+	t.Focused.FocusedButton = t.Focused.FocusedButton.Background(emerald).Foreground(lipgloss.Color("#000000")).Bold(true)
+	return t
+}
+
 func HandleFormError(err error) error {
 	if errors.Is(err, huh.ErrUserAborted) {
-		fmt.Fprintln(os.Stderr, "Aborted.")
-		os.Exit(130)
+		return output.NewError(output.KindCancelled, "Aborted.")
 	}
 	return err
 }

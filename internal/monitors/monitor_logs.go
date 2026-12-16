@@ -14,6 +14,7 @@ import (
 
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type responseLogEntry struct {
@@ -72,9 +73,9 @@ func formatUnixMillis(ms int64) string {
 }
 
 func parseRFC3339ToUnixMillis(s string) (int64, error) {
-	t, err := time.Parse(time.RFC3339, s)
+	t, err := output.ParseRelativeOrRFC3339(s, time.Now().UTC(), true)
 	if err != nil {
-		return 0, output.UsageErrorf("invalid RFC 3339 timestamp %q: %w", s, err)
+		return 0, err
 	}
 	return t.UnixMilli(), nil
 }
@@ -188,7 +189,7 @@ func ListMonitorResponseLogs(
 	tbl := output.NewTable("ID", "Status", "Code", "Latency (ms)", "Region", "Timestamp")
 
 	for _, e := range entries {
-		tbl.AddRow(e.ID, colorizeRequestStatus(e.RequestStatus), e.StatusCode, e.Latency, e.Region, e.Timestamp)
+		tbl.AddRow(e.ID, colorizeRequestStatus(e.RequestStatus), e.StatusCode, e.Latency, e.Region, output.FormatHumanTimestamp(e.Timestamp))
 	}
 
 	tbl.Print()
@@ -250,11 +251,11 @@ func GetMonitorLogsCmd() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "from",
-				Usage: "Start of time window (RFC 3339 format)",
+				Usage: "Start of time window (RFC 3339 or relative, e.g. 1h, 7d)",
 			},
 			&cli.StringFlag{
 				Name:  "to",
-				Usage: "End of time window (RFC 3339 format)",
+				Usage: "End of time window (RFC 3339 or relative, e.g. now, 10m)",
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -263,10 +264,17 @@ func GetMonitorLogsCmd() *cli.Command {
 				return err
 			}
 			monitorId := cmd.Args().Get(0)
+			client := NewMonitorClient(apiKey)
+			if monitorId == "" && wizard.CanPrompt() {
+				monitorId, err = pickMonitorID(ctx, client, false)
+				if err != nil {
+					return err
+				}
+			}
 			s := output.StartSpinner("Fetching response logs...")
 			err = ListMonitorResponseLogs(
 				ctx,
-				NewMonitorClient(apiKey),
+				client,
 				monitorId,
 				int32(cmd.Int("limit")),
 				int32(cmd.Int("offset")),

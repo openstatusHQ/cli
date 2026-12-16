@@ -12,6 +12,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 const (
@@ -112,10 +113,11 @@ func buildDeclareRequest(p DeclareParams) (*incidentv1.DeclareIncidentRequest, e
 		req.SetCommanderEmail(p.Commander)
 	}
 	if p.StartedAt != "" {
-		if err := validateTimestamp("--started-at", p.StartedAt); err != nil {
+		startedAt, err := resolveTimestamp("--started-at", p.StartedAt)
+		if err != nil {
 			return nil, err
 		}
-		req.SetStartedAt(p.StartedAt)
+		req.SetStartedAt(startedAt)
 	}
 	if p.StatusReportID != "" {
 		req.SetStatusReportId(p.StatusReportID)
@@ -182,7 +184,7 @@ In scripts, pass every required flag.`,
 			},
 			&cli.StringFlag{
 				Name:  "started-at",
-				Usage: "When the impact began (RFC 3339, defaults to now)",
+				Usage: "When the impact began (RFC 3339 or relative, e.g. 30m, 2h, now)",
 			},
 			&cli.StringFlag{
 				Name:  "status-report-id",
@@ -205,7 +207,7 @@ In scripts, pass every required flag.`,
 			}
 
 			if missing := missingDeclareFlags(p); len(missing) > 0 {
-				if output.IsJSONOutput() || !output.IsStdinTerminal() {
+				if !wizard.CanPrompt() {
 					return output.UsageErrorf("missing required flags: %s", strings.Join(missing, ", "))
 				}
 				if err := validateProvidedDeclareFlags(p); err != nil {

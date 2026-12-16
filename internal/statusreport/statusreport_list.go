@@ -92,8 +92,8 @@ func ListStatusReports(ctx context.Context, client status_reportv1connect.Status
 			r.GetId(),
 			r.GetTitle(),
 			statusColor(statusToString(r.GetStatus())),
-			output.FormatTimestamp(r.GetCreatedAt()),
-			output.FormatTimestamp(r.GetUpdatedAt()),
+			output.FormatHumanTimestamp(r.GetCreatedAt()),
+			output.FormatHumanTimestamp(r.GetUpdatedAt()),
 		)
 	}
 

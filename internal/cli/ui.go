@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"strings"
 	"unicode/utf8"
@@ -152,12 +153,51 @@ func PrintHint(format string, args ...any) {
 	fmt.Println(msg)
 }
 
-// PaginationHint prints a pagination hint to stderr.
-func PaginationHint(format string, args ...any) {
+// PrintStderrHint prints a secondary hint to stderr so stdout stays clean.
+func PrintStderrHint(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
 	if !color.NoColor {
 		fmt.Fprintln(os.Stderr, color.New(color.Faint).Sprint(msg))
 		return
 	}
 	fmt.Fprintln(os.Stderr, msg)
+}
+
+// PaginationHint prints a pagination hint to stderr.
+func PaginationHint(format string, args ...any) {
+	PrintStderrHint(format, args...)
+}
+
+// Hyperlink wraps label in an OSC 8 terminal hyperlink pointing to target
+// when stdout is a color-enabled terminal and target is a safe HTTP(S) URL.
+func Hyperlink(target, label string) string {
+	return FormatHyperlink(target, label, IsTerminal() && !color.NoColor)
+}
+
+// FormatHyperlink wraps label in an OSC 8 terminal hyperlink when enabled and
+// target is a sanitized http/https URL.
+func FormatHyperlink(target, label string, enabled bool) string {
+	if label == "" {
+		label = target
+	}
+	if !enabled || !isSafeHTTPURL(target) {
+		return label
+	}
+	return fmt.Sprintf("\x1b]8;;%s\x1b\\%s\x1b]8;;\x1b\\", target, label)
+}
+
+func isSafeHTTPURL(raw string) bool {
+	if raw == "" || strings.HasPrefix(raw, "-") {
+		return false
+	}
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) {
+			return false
+		}
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	return (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }

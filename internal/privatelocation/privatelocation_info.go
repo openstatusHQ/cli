@@ -11,11 +11,13 @@ import (
 
 	private_locationv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/private_location/v1"
 	"connectrpc.com/connect"
+	"github.com/charmbracelet/huh"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type monitorRef struct {
@@ -174,6 +176,25 @@ The token is masked unless --show-token is passed.`,
 				return err
 			}
 			id := cmd.Args().Get(0)
+			if id == "" && wizard.CanPrompt() {
+				ps := output.StartSpinner("Fetching private locations...")
+				locs, listErr := api.ListAllPrivateLocations(ctx, NewPrivateLocationClient(apiKey))
+				output.StopSpinner(ps)
+				if listErr != nil {
+					return output.FormatError(listErr, "private location", "")
+				}
+				if len(locs) == 0 {
+					return output.NewError(output.KindNotFound, "no private locations found")
+				}
+				opts := make([]huh.Option[string], 0, len(locs))
+				for _, l := range locs {
+					opts = append(opts, huh.NewOption(fmt.Sprintf("%s (%s)", l.GetName(), l.GetId()), l.GetId()))
+				}
+				id, err = wizard.PickOne("Select a private location", opts)
+				if err != nil {
+					return err
+				}
+			}
 			s := output.StartSpinner("Fetching private location...")
 			if err := GetPrivateLocationInfo(ctx, api.DefaultHTTPClient, apiKey, id, cmd.Bool("show-token"), s); err != nil {
 				return err

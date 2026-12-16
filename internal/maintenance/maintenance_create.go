@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/maintenance/v1/maintenancev1connect"
 	maintenancev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/maintenance/v1"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 func CreateMaintenance(ctx context.Context, client maintenancev1connect.MaintenanceServiceClient, title, message, from, to, pageId string, componentIds []string, notify bool) (*maintenancev1.Maintenance, error) {
@@ -68,11 +70,15 @@ func GetMaintenanceCreateCmd() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "from",
-				Usage: "Start time of the maintenance window (RFC 3339 format)",
+				Usage: "Start time (RFC 3339 or relative, e.g. now, +1h)",
 			},
 			&cli.StringFlag{
 				Name:  "to",
-				Usage: "End time of the maintenance window (RFC 3339 format)",
+				Usage: "End time (RFC 3339 or relative, e.g. +2h; mutually exclusive with --duration)",
+			},
+			&cli.StringFlag{
+				Name:  "duration",
+				Usage: "Maintenance duration from --from, e.g. 90m, 2h (mutually exclusive with --to)",
 			},
 			&cli.StringFlag{
 				Name:  "page-id",
@@ -93,6 +99,19 @@ func GetMaintenanceCreateCmd() *cli.Command {
 				return err
 			}
 
+			if cmd.IsSet("duration") && cmd.IsSet("to") {
+				return output.UsageErrorf("--to and --duration are mutually exclusive")
+			}
+
+			now := time.Now().UTC()
+			var dur time.Duration
+			if cmd.IsSet("duration") {
+				dur, err = output.ParseDuration(cmd.String("duration"))
+				if err != nil {
+					return err
+				}
+			}
+
 			inputs := &createInputs{
 				PageID:  cmd.String("page-id"),
 				Title:   cmd.String("title"),
@@ -101,15 +120,46 @@ func GetMaintenanceCreateCmd() *cli.Command {
 				To:      cmd.String("to"),
 				Notify:  cmd.Bool("notify"),
 			}
+
+			var fromSet, toSet bool
+			var parsedFrom time.Time
+			if inputs.From != "" {
+				parsedFrom, err = output.ParseRelativeOrRFC3339(inputs.From, now, false)
+				if err != nil {
+					return err
+				}
+				inputs.From = parsedFrom.Format(time.RFC3339)
+				fromSet = true
+				if dur > 0 {
+					inputs.To = parsedFrom.Add(dur).Format(time.RFC3339)
+					toSet = true
+				}
+			}
+			if inputs.To != "" && dur == 0 {
+				base := now
+				if fromSet {
+					base = parsedFrom
+				}
+				parsedTo, err := output.ParseRelativeOrRFC3339(inputs.To, base, false)
+				if err != nil {
+					return err
+				}
+				inputs.To = parsedTo.Format(time.RFC3339)
+				toSet = true
+			}
 			if ids := cmd.String("component-ids"); ids != "" {
 				inputs.ComponentIDs = output.SplitList(ids)
 			}
 
 			needsWizard := inputs.Title == "" || inputs.Message == "" ||
-				inputs.From == "" || inputs.To == "" || inputs.PageID == ""
+				inputs.PageID == "" || (!fromSet && dur == 0) || (dur == 0 && !toSet)
 
 			if needsWizard {
-				if output.IsJSONOutput() || !output.IsStdinTerminal() {
+				if !wizard.CanPrompt() {
+					if dur > 0 && !fromSet {
+						inputs.From = now.Format(time.RFC3339)
+						inputs.To = now.Add(dur).Format(time.RFC3339)
+					}
 					var missing []string
 					if inputs.Title == "" {
 						missing = append(missing, "--title")
@@ -120,7 +170,7 @@ func GetMaintenanceCreateCmd() *cli.Command {
 					if inputs.From == "" {
 						missing = append(missing, "--from")
 					}
-					if inputs.To == "" {
+					if inputs.To == "" && dur == 0 {
 						missing = append(missing, "--to")
 					}
 					if inputs.PageID == "" {
@@ -128,11 +178,33 @@ func GetMaintenanceCreateCmd() *cli.Command {
 					}
 					return output.UsageErrorf("missing required flags: %s", strings.Join(missing, ", "))
 				}
-				inputs, err = runCreateWizard(ctx, apiKey, inputs)
+				inputs, err = runCreateWizard(ctx, apiKey, inputs, dur)
 				if err != nil {
 					return err
 				}
 			}
+
+			// Re-read current time after wizard prompts so "now" reflects completion time.
+			postNow := time.Now().UTC()
+			if !fromSet && inputs.From == "" && dur > 0 {
+				inputs.From = postNow.Format(time.RFC3339)
+			}
+			fromTime, err := output.ParseRelativeOrRFC3339(inputs.From, postNow, false)
+			if err != nil {
+				return err
+			}
+			if dur > 0 {
+				inputs.To = fromTime.Add(dur).Format(time.RFC3339)
+			}
+			toTime, err := output.ParseRelativeOrRFC3339(inputs.To, fromTime, false)
+			if err != nil {
+				return err
+			}
+			if !toTime.After(fromTime) {
+				return output.UsageErrorf("--to must be after --from")
+			}
+			inputs.From = fromTime.Format(time.RFC3339)
+			inputs.To = toTime.Format(time.RFC3339)
 
 			client := NewMaintenanceClient(apiKey)
 			s := output.StartSpinner("Creating maintenance...")

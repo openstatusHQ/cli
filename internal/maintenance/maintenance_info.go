@@ -9,10 +9,13 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/maintenance/v1/maintenancev1connect"
 	maintenancev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/maintenance/v1"
+	"github.com/charmbracelet/huh"
 	"github.com/urfave/cli/v3"
 
+	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type maintenanceDetail struct {
@@ -86,8 +89,8 @@ func GetMaintenanceInfo(ctx context.Context, client maintenancev1connect.Mainten
 		{"Title", m.GetTitle()},
 		{"Message", m.GetMessage()},
 		{"Status", statusColor(timeWindowStatus(m.GetFrom(), m.GetTo()))},
-		{"From", output.FormatTimestamp(m.GetFrom())},
-		{"To", output.FormatTimestamp(m.GetTo())},
+		{"From", output.FormatHumanTimestamp(m.GetFrom())},
+		{"To", output.FormatHumanTimestamp(m.GetTo())},
 	}
 
 	if len(m.GetPageComponentIds()) > 0 {
@@ -126,8 +129,36 @@ func GetMaintenanceInfoCmd() *cli.Command {
 				return err
 			}
 			maintenanceId := cmd.Args().Get(0)
-			s := output.StartSpinner("Fetching maintenance...")
 			client := NewMaintenanceClient(apiKey)
+			if maintenanceId == "" && wizard.CanPrompt() {
+				ms := output.StartSpinner("Fetching maintenances...")
+				items, listErr := api.ListAll(ctx, func(ctx context.Context, limit, offset int32) ([]*maintenancev1.MaintenanceSummary, int32, error) {
+					req := &maintenancev1.ListMaintenancesRequest{}
+					req.SetLimit(limit)
+					req.SetOffset(offset)
+					resp, err := client.ListMaintenances(ctx, req)
+					if err != nil {
+						return nil, 0, err
+					}
+					return resp.GetMaintenances(), resp.GetTotalSize(), nil
+				})
+				output.StopSpinner(ms)
+				if listErr != nil {
+					return output.FormatError(listErr, "maintenance", "")
+				}
+				if len(items) == 0 {
+					return output.NewError(output.KindNotFound, "no maintenances found")
+				}
+				opts := make([]huh.Option[string], 0, len(items))
+				for _, m := range items {
+					opts = append(opts, huh.NewOption(fmt.Sprintf("%s (%s · %s)", m.GetTitle(), m.GetId(), timeWindowStatus(m.GetFrom(), m.GetTo())), m.GetId()))
+				}
+				maintenanceId, err = wizard.PickOne("Select a maintenance window", opts)
+				if err != nil {
+					return err
+				}
+			}
+			s := output.StartSpinner("Fetching maintenance...")
 			err = GetMaintenanceInfo(ctx, client, maintenanceId, s)
 			if err != nil {
 				return err

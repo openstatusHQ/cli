@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -22,18 +23,20 @@ func CheckCmd() *cli.Command {
 		Usage:   "Run an HTTP check against a URL from 28 global regions",
 		UsageText: `openstatus check <URL>
   openstatus check https://openstat.us
+  openstatus check openstat.us --sort latency
+  openstatus check https://openstat.us --region fra,iad --timing
   openstatus check https://openstat.us -X POST -H 'Authorization: Bearer …' -d '{"ping":true}'
   openstatus check https://openstat.us -d @payload.json
-  openstatus check https://openstat.us --timing
   openstatus check https://openstat.us --json | jq '.summary'`,
 		Description: `Run a one-shot HTTP check against a URL from 28 global regions.
 
 The check is executed by the public OpenStatus speed checker. No API token is
-required. Results stream to the terminal as they arrive from each region.
+required. Bare hostnames default to https://.
 
-Output is sorted in the order regions report back (roughly fastest first).
-Pass --timing to see DNS/Connection/TLS/TTFB/Transfer phase breakdowns.
-Pass --json for a machine-readable single object including all phase data.
+By default, results stream to the terminal as regions report back (--sort arrival).
+Pass --sort latency|region|status to sort results, --region to filter regions,
+--timing to see DNS/Connection/TLS/TTFB/Transfer breakdowns, or --json for
+machine-readable output.
 
 Rate limit: 3 requests per 60 seconds.`,
 		Flags: []cli.Flag{
@@ -57,6 +60,15 @@ Rate limit: 3 requests per 60 seconds.`,
 				Name:  "timing",
 				Usage: "Show DNS/Connection/TLS/TTFB/Transfer phases",
 			},
+			&cli.StringFlag{
+				Name:  "sort",
+				Usage: "Sort results by: arrival, latency, region, or status",
+				Value: "arrival",
+			},
+			&cli.StringSliceFlag{
+				Name:  "region",
+				Usage: "Filter output to specific region codes, e.g. fra,iad (repeatable or comma-separated)",
+			},
 		},
 		Action: runCheck,
 	}
@@ -67,9 +79,16 @@ func runCheck(ctx context.Context, cmd *cli.Command) error {
 	if rawURL == "" {
 		return output.UsageErrorf("URL is required.\n\nUsage: openstatus check <URL>\nExample: openstatus check https://openstat.us")
 	}
-	if err := validateURL(rawURL); err != nil {
+	normalizedURL, err := normalizeURL(rawURL)
+	if err != nil {
 		return err
 	}
+
+	sortMode, err := parseSortMode(cmd.String("sort"))
+	if err != nil {
+		return err
+	}
+	regionFilter := parseRegionFilter(cmd.StringSlice("region"))
 
 	headers, err := parseHeaders(cmd.StringSlice("header"))
 	if err != nil {
@@ -82,7 +101,7 @@ func runCheck(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	payload := Payload{
-		URL:     rawURL,
+		URL:     normalizedURL,
 		Method:  strings.ToUpper(cmd.String("method")),
 		Headers: headers,
 		Body:    body,
@@ -90,13 +109,22 @@ func runCheck(ctx context.Context, cmd *cli.Command) error {
 
 	timing := cmd.Bool("timing")
 
-	spinner := output.StartSpinner(fmt.Sprintf("Checking %s…", rawURL))
+	spinner := output.StartSpinner(fmt.Sprintf("Checking %s…", normalizedURL))
 	var renderer *Renderer
 	if !output.IsJSONOutput() && !output.IsQuiet() {
 		renderer = NewRenderer(os.Stdout, timing)
 	}
 
+	seen := 0
 	onRow := func(r RegionResult) {
+		seen++
+		if sortMode != "arrival" {
+			output.UpdateSpinner(spinner, fmt.Sprintf("Checking %s (%d regions)…", normalizedURL, seen))
+			return
+		}
+		if len(regionFilter) > 0 && !regionFilter[strings.ToLower(r.Region)] {
+			return
+		}
 		if renderer == nil {
 			return
 		}
@@ -112,28 +140,139 @@ func runCheck(ctx context.Context, cmd *cli.Command) error {
 		return formatRunError(runErr)
 	}
 
+	results = filterResults(results, regionFilter)
+	if sortMode != "arrival" {
+		sortResults(results, sortMode)
+		if renderer != nil {
+			for _, r := range results {
+				renderer.Row(r)
+			}
+		}
+	}
+
 	if output.IsJSONOutput() {
 		return output.PrintJSON(buildJSONOutput(payload.URL, checkID, results))
 	}
 
 	if renderer != nil {
+		if len(regionFilter) > 0 && len(results) == 0 {
+			output.PrintWarning("No regions matched --region filter.")
+			return nil
+		}
 		renderer.Footer(payload.URL, results, checkID)
 	}
 	return nil
 }
 
-func validateURL(raw string) error {
-	u, err := url.Parse(raw)
+func normalizeURL(raw string) (string, error) {
+	if raw == "" {
+		return "", output.UsageErrorf("invalid URL %q: missing scheme or host", raw)
+	}
+	candidate := raw
+	if !strings.Contains(candidate, "://") {
+		candidate = "https://" + candidate
+	}
+	u, err := url.Parse(candidate)
 	if err != nil {
-		return output.UsageErrorf("invalid URL %q: %w", raw, err)
+		return "", output.UsageErrorf("invalid URL %q: %w", raw, err)
 	}
 	if u.Scheme == "" || u.Host == "" {
-		return output.UsageErrorf("invalid URL %q: missing scheme or host (did you mean https://%s?)", raw, raw)
+		return "", output.UsageErrorf("invalid URL %q: missing scheme or host", raw)
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return output.UsageErrorf("invalid URL %q: only http and https schemes are supported", raw)
+		return "", output.UsageErrorf("invalid URL %q: only http and https schemes are supported", raw)
 	}
-	return nil
+	return candidate, nil
+}
+
+func parseSortMode(raw string) (string, error) {
+	mode := strings.ToLower(strings.TrimSpace(raw))
+	switch mode {
+	case "", "arrival":
+		return "arrival", nil
+	case "latency", "region", "status":
+		return mode, nil
+	default:
+		return "", output.UsageErrorf("invalid --sort %q: must be arrival, latency, region, or status", raw)
+	}
+}
+
+func parseRegionFilter(raw []string) map[string]bool {
+	if len(raw) == 0 {
+		return nil
+	}
+	filter := make(map[string]bool)
+	for _, item := range raw {
+		for _, part := range output.SplitList(item) {
+			filter[strings.ToLower(part)] = true
+		}
+	}
+	if len(filter) == 0 {
+		return nil
+	}
+	return filter
+}
+
+func filterResults(results []RegionResult, filter map[string]bool) []RegionResult {
+	if len(filter) == 0 {
+		return results
+	}
+	out := make([]RegionResult, 0, len(results))
+	for _, r := range results {
+		if filter[strings.ToLower(r.Region)] {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func sortResults(results []RegionResult, mode string) {
+	slices.SortStableFunc(results, func(a, b RegionResult) int {
+		switch mode {
+		case "latency":
+			if a.Succeeded() != b.Succeeded() {
+				if a.Succeeded() {
+					return -1
+				}
+				return 1
+			}
+			if a.Latency != b.Latency {
+				if a.Latency <= 0 {
+					return 1
+				}
+				if b.Latency <= 0 {
+					return -1
+				}
+				if a.Latency < b.Latency {
+					return -1
+				}
+				return 1
+			}
+		case "status":
+			aValid, bValid := a.Status > 0, b.Status > 0
+			if aValid != bValid {
+				if aValid {
+					return -1
+				}
+				return 1
+			}
+			if a.Status != b.Status {
+				if a.Status < b.Status {
+					return -1
+				}
+				return 1
+			}
+		case "region":
+			da, db := DisplayName(a.Region), DisplayName(b.Region)
+			if da < db {
+				return -1
+			}
+			if da > db {
+				return 1
+			}
+		}
+		return strings.Compare(DisplayName(a.Region), DisplayName(b.Region))
+	})
 }
 
 func parseHeaders(raw []string) (map[string]string, error) {
@@ -185,7 +324,7 @@ func shareURL(checkID string) string {
 	if checkID == "" {
 		return ""
 	}
-	return "https://www.openstatus.dev/play/checker/" + checkID
+	return "https://www.openstatus.dev/play/checker/" + url.PathEscape(checkID)
 }
 
 func formatRunError(err error) error {

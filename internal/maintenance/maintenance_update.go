@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"time"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/maintenance/v1/maintenancev1connect"
 	maintenancev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/maintenance/v1"
@@ -81,11 +82,11 @@ func GetMaintenanceUpdateCmd() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "from",
-				Usage: "New start time (RFC 3339 format)",
+				Usage: "New start time (RFC 3339 or relative, e.g. now, +1h)",
 			},
 			&cli.StringFlag{
 				Name:  "to",
-				Usage: "New end time (RFC 3339 format)",
+				Usage: "New end time (RFC 3339 or relative, e.g. +2h)",
 			},
 			&cli.StringFlag{
 				Name:  "component-ids",
@@ -103,6 +104,23 @@ func GetMaintenanceUpdateCmd() *cli.Command {
 			hasMessage := cmd.IsSet("message")
 			hasFrom := cmd.IsSet("from")
 			hasTo := cmd.IsSet("to")
+			now := time.Now().UTC()
+			fromVal := cmd.String("from")
+			if hasFrom {
+				t, err := output.ParseRelativeOrRFC3339(fromVal, now, false)
+				if err != nil {
+					return err
+				}
+				fromVal = t.Format(time.RFC3339)
+			}
+			toVal := cmd.String("to")
+			if hasTo {
+				t, err := output.ParseRelativeOrRFC3339(toVal, now, false)
+				if err != nil {
+					return err
+				}
+				toVal = t.Format(time.RFC3339)
+			}
 			componentIds, hasComponents, err := output.ParseIDList("component-ids", cmd.String("component-ids"))
 			if err != nil {
 				return err
@@ -110,7 +128,7 @@ func GetMaintenanceUpdateCmd() *cli.Command {
 
 			client := NewMaintenanceClient(apiKey)
 			s := output.StartSpinner("Updating maintenance...")
-			m, err := UpdateMaintenance(ctx, client, maintenanceId, cmd.String("title"), cmd.String("message"), cmd.String("from"), cmd.String("to"), componentIds, hasTitle, hasMessage, hasFrom, hasTo, hasComponents)
+			m, err := UpdateMaintenance(ctx, client, maintenanceId, cmd.String("title"), cmd.String("message"), fromVal, toVal, componentIds, hasTitle, hasMessage, hasFrom, hasTo, hasComponents)
 			output.StopSpinner(s)
 			if err != nil {
 				return err

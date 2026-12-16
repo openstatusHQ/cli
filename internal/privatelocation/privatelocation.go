@@ -75,7 +75,7 @@ func formatLastSeen(rfc3339 string) string {
 	if rfc3339 == "" {
 		return "never"
 	}
-	return output.FormatTimestamp(rfc3339)
+	return output.FormatHumanTimestamp(rfc3339)
 }
 
 // MaskToken hides all but the last four characters of an agent token.

@@ -3,6 +3,7 @@ package incident
 import (
 	"github.com/charmbracelet/huh"
 
+	output "github.com/openstatusHQ/cli/internal/cli"
 	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
@@ -51,9 +52,37 @@ func runDeclareWizard(prefilled DeclareParams) (DeclareParams, error) {
 			Value(&inputs.Commander))
 	}
 
-	form := huh.NewForm(huh.NewGroup(fields...)).WithTheme(huh.ThemeBase())
+	confirmed := true
+	summaryNote := huh.NewNote().
+		Title("Summary").
+		DescriptionFunc(func() string {
+			lines := [][2]string{
+				{"Title", inputs.Title},
+				{"Severity", inputs.Severity},
+			}
+			if inputs.Summary != "" {
+				lines = append(lines, [2]string{"Summary", inputs.Summary})
+			}
+			if inputs.Commander != "" {
+				lines = append(lines, [2]string{"Commander", inputs.Commander})
+			}
+			return wizard.BuildSummary(lines)
+		}, &inputs)
+
+	form := huh.NewForm(
+		huh.NewGroup(fields...),
+		huh.NewGroup(
+			summaryNote,
+			huh.NewConfirm().
+				Title("Declare this incident?").
+				Value(&confirmed),
+		),
+	).WithTheme(wizard.Theme())
 	if err := form.Run(); err != nil {
 		return inputs, wizard.HandleFormError(err)
+	}
+	if !confirmed {
+		return inputs, output.NewError(output.KindCancelled, "Aborted.")
 	}
 
 	return inputs, nil

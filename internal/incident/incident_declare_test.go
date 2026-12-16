@@ -128,7 +128,7 @@ func Test_DeclareIncident(t *testing.T) {
 
 	t.Run("validation error makes no request", func(t *testing.T) {
 		srv := newServer(http.StatusOK, incidentResponse())
-		err := incident.DeclareIncidentWithHTTPClient(context.Background(), srv.client(), "token", incident.DeclareParams{Title: "x", Severity: "minor", StartedAt: "now"})
+		err := incident.DeclareIncidentWithHTTPClient(context.Background(), srv.client(), "token", incident.DeclareParams{Title: "x", Severity: "minor", StartedAt: "not-a-date"})
 		if err == nil {
 			t.Fatal("expected error")
 		}

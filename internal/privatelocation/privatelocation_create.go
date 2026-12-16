@@ -157,6 +157,8 @@ func runCreateWizard(ctx context.Context, monitorClient monitorv1connect.Monitor
 				Title("Monitors").
 				Description("Monitors this private location should run (optional)").
 				Options(options...).
+				Filterable(true).
+				Height(10).
 				Value(&inputs.MonitorIDs))
 		}
 	}
@@ -165,7 +167,7 @@ func runCreateWizard(ctx context.Context, monitorClient monitorv1connect.Monitor
 		return inputs, nil
 	}
 
-	form := huh.NewForm(huh.NewGroup(fields...)).WithTheme(huh.ThemeBase())
+	form := huh.NewForm(huh.NewGroup(fields...)).WithTheme(wizard.Theme())
 	if err := form.Run(); err != nil {
 		return inputs, wizard.HandleFormError(err)
 	}
@@ -224,7 +226,7 @@ picker for the monitors to attach.`,
 			}
 
 			if params.Name == "" {
-				if output.IsJSONOutput() || !output.IsStdinTerminal() {
+				if !wizard.CanPrompt() {
 					return output.UsageErrorf("missing required flags: --name")
 				}
 				params, err = runCreateWizard(ctx, newMonitorClient(api.DefaultHTTPClient, apiKey), params)

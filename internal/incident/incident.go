@@ -205,10 +205,19 @@ func validateEmail(flag, v string) error {
 }
 
 func validateTimestamp(flag, v string) error {
-	if _, err := time.Parse(time.RFC3339, v); err != nil {
-		return output.UsageErrorf("invalid %s %q: must be RFC 3339, e.g. 2026-10-16T10:30:00Z", flag, v)
+	_, err := resolveTimestamp(flag, v)
+	return err
+}
+
+func resolveTimestamp(flag, v string) (string, error) {
+	if _, err := time.Parse(time.RFC3339, v); err == nil {
+		return v, nil
 	}
-	return nil
+	t, err := output.ParseRelativeOrRFC3339(v, time.Now().UTC(), true)
+	if err != nil {
+		return "", output.UsageErrorf("invalid %s %q: must be RFC 3339 (e.g. 2026-10-16T10:30:00Z) or relative duration (e.g. 30m, 2h, now)", flag, v)
+	}
+	return t.Format(time.RFC3339), nil
 }
 
 type userJSON struct {

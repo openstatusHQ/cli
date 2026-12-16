@@ -3,8 +3,8 @@ package maintenance
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/huh"
 
@@ -26,7 +26,7 @@ type createInputs struct {
 	Confirmed      bool
 }
 
-func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs) (*createInputs, error) {
+func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs, dur time.Duration) (*createInputs, error) {
 	inputs := *prefilled
 
 	s := output.StartSpinner("Fetching status pages...")
@@ -40,23 +40,30 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 	}
 
 	if inputs.PageID == "" {
-		pageOptions := make([]huh.Option[string], 0, len(pages))
-		for _, p := range pages {
-			label := p.GetTitle() + " (" + statuspage.StatusPageURL(p) + ")"
-			pageOptions = append(pageOptions, huh.NewOption(label, p.GetId()))
-		}
+		if len(pages) == 1 {
+			inputs.PageID = pages[0].GetId()
+			output.PrintStderrHint("Using status page: %s (%s)", pages[0].GetTitle(), statuspage.StatusPageURL(pages[0]))
+		} else {
+			pageOptions := make([]huh.Option[string], 0, len(pages))
+			for _, p := range pages {
+				label := p.GetTitle() + " (" + statuspage.StatusPageURL(p) + ")"
+				pageOptions = append(pageOptions, huh.NewOption(label, p.GetId()))
+			}
 
-		form1 := huh.NewForm(
-			huh.NewGroup(
-				huh.NewSelect[string]().
-					Title("Status page").
-					Options(pageOptions...).
-					Value(&inputs.PageID),
-			),
-		).WithTheme(huh.ThemeBase())
+			form1 := huh.NewForm(
+				huh.NewGroup(
+					huh.NewSelect[string]().
+						Title("Status page").
+						Options(pageOptions...).
+						Filtering(true).
+						Height(12).
+						Value(&inputs.PageID),
+				),
+			).WithTheme(wizard.Theme())
 
-		if err := form1.Run(); err != nil {
-			return nil, wizard.HandleFormError(err)
+			if err := form1.Run(); err != nil {
+				return nil, wizard.HandleFormError(err)
+			}
 		}
 	}
 
@@ -99,6 +106,8 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 			fields = append(fields, huh.NewMultiSelect[string]().
 				Title("Components").
 				Options(compOptions...).
+				Filterable(true).
+				Height(10).
 				Value(&inputs.ComponentIDs))
 		}
 	}
@@ -119,17 +128,17 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 
 	if inputs.From == "" {
 		fields = append(fields, huh.NewInput().
-			Title("From (RFC 3339)").
-			Placeholder("2006-01-02T15:04:05Z").
-			Validate(wizard.ValidRFC3339("from")).
+			Title("From (RFC 3339 or relative)").
+			Placeholder("now, +1h, or 2026-12-16T15:00:00Z").
+			Validate(wizard.ValidTimeInput("from")).
 			Value(&inputs.From))
 	}
 
-	if inputs.To == "" {
+	if dur == 0 && inputs.To == "" {
 		fields = append(fields, huh.NewInput().
-			Title("To (RFC 3339)").
-			Placeholder("2006-01-02T15:04:05Z").
-			Validate(wizard.ValidRFC3339("to")).
+			Title("To (RFC 3339 or duration from start)").
+			Placeholder("+2h, 2h, or 2026-12-16T17:00:00Z").
+			Validate(wizard.ValidTimeInput("to")).
 			Value(&inputs.To))
 	}
 
@@ -154,11 +163,15 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 				}
 				lines = append(lines, [2]string{"Components", strings.Join(names, ", ")})
 			}
+			toSummary := inputs.To
+			if toSummary == "" && dur > 0 {
+				toSummary = fmt.Sprintf("start + %s", dur)
+			}
 			lines = append(lines,
 				[2]string{"Title", inputs.Title},
 				[2]string{"Message", inputs.Message},
 				[2]string{"From", inputs.From},
-				[2]string{"To", inputs.To},
+				[2]string{"To", toSummary},
 			)
 			notifyStr := "no"
 			if inputs.Notify {
@@ -176,15 +189,14 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 				Title("Create this maintenance?").
 				Value(&inputs.Confirmed),
 		),
-	).WithTheme(huh.ThemeBase())
+	).WithTheme(wizard.Theme())
 
 	if err := form2.Run(); err != nil {
 		return nil, wizard.HandleFormError(err)
 	}
 
 	if !inputs.Confirmed {
-		fmt.Fprintln(os.Stderr, "Aborted.")
-		os.Exit(130)
+		return nil, output.NewError(output.KindCancelled, "Aborted.")
 	}
 
 	return &inputs, nil

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/urfave/cli/v3"
 	"golang.org/x/term"
@@ -15,6 +16,7 @@ import (
 	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/config"
 	"github.com/openstatusHQ/cli/internal/whoami"
 )
 
@@ -78,7 +80,21 @@ from the dashboard: pass --with-token to be prompted for it, or pipe it to stdin
 				}
 			}
 
-			fmt.Printf("Logged in to workspace %s (%s). You can now use openstatus commands without --access-token\n", workspace.Name, workspace.Slug)
+			activeProfile, _ := config.ActiveProfile()
+			if err := config.SaveProfileMeta(activeProfile, config.ProfileMeta{
+				WorkspaceName: workspace.Name,
+				WorkspaceSlug: workspace.Slug,
+				APIURL:        api.BaseURL,
+				UpdatedAt:     time.Now().UTC().Format(time.RFC3339),
+			}); err != nil {
+				output.PrintWarning("could not save workspace metadata for profile: %v", err)
+			}
+
+			if activeProfile != "" {
+				fmt.Printf("Logged in to workspace %s (%s) [profile: %s]. You can now use openstatus commands without --access-token\n", workspace.Name, workspace.Slug, activeProfile)
+			} else {
+				fmt.Printf("Logged in to workspace %s (%s). You can now use openstatus commands without --access-token\n", workspace.Name, workspace.Slug)
+			}
 			if os.Getenv("OPENSTATUS_API_TOKEN") != "" {
 				fmt.Fprintln(os.Stderr, "Warning: OPENSTATUS_API_TOKEN is set and takes priority over this login until you unset it")
 			}
@@ -160,8 +176,13 @@ func LogoutCmd() *cli.Command {
 			if err != nil {
 				return cli.Exit(fmt.Sprintf("Failed to remove token: %v", err), 1)
 			}
+			activeProfile, _ := config.ActiveProfile()
 			if removed {
-				fmt.Println("Logged out successfully")
+				if activeProfile != "" {
+					fmt.Printf("Logged out of profile %s successfully\n", activeProfile)
+				} else {
+					fmt.Println("Logged out successfully")
+				}
 			} else {
 				fmt.Println("No saved login found")
 			}

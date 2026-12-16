@@ -10,7 +10,10 @@ import (
 	incidentv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/incident/v1"
 	"github.com/urfave/cli/v3"
 
+	"github.com/openstatusHQ/cli/internal/api"
+	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/whoami"
 )
 
 const infoUsage = "openstatus incident info <incident-id>"
@@ -119,14 +122,27 @@ func GetIncidentInfoCmd() *cli.Command {
 		Usage: "Get incident details and timeline",
 		UsageText: `openstatus incident info <IncidentID>
   openstatus inc info 42`,
-		Flags: []cli.Flag{accessTokenFlag()},
+		Flags: []cli.Flag{
+			accessTokenFlag(),
+			&cli.BoolFlag{
+				Name:  "web",
+				Usage: "Open the incident in the OpenStatus dashboard",
+			},
+		},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
 			id, err := requireOrPickID(ctx, cmd, client, infoUsage, true)
 			if err != nil {
 				return err
 			}
 			s := output.StartSpinner("Fetching incident...")
-			return GetIncidentInfo(ctx, client, id, s)
+			if err := GetIncidentInfo(ctx, client, id, s); err != nil {
+				return err
+			}
+			if cmd.Bool("web") {
+				apiKey, _ := auth.ResolveAccessToken(ctx, cmd)
+				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, "incidents", id)
+			}
+			return nil
 		}),
 	}
 }

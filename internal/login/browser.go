@@ -13,8 +13,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os/exec"
-	"runtime"
 	"sync"
 	"time"
 
@@ -238,22 +236,7 @@ func writeResultPage(w http.ResponseWriter, workspace whoami.Whoami, err error) 
 	_ = resultPage.Execute(w, data)
 }
 
-// openBrowser launches the default browser. It starts the opener without
-// waiting, since some keep running for as long as the browser does.
+// openBrowser launches the default browser.
 func openBrowser(target string) error {
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", target)
-	case "windows":
-		// Not `cmd /c start`, which would interpret the & in the URL.
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", target)
-	default:
-		cmd = exec.Command("xdg-open", target)
-	}
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	go func() { _ = cmd.Wait() }()
-	return nil
+	return output.OpenBrowser(target)
 }

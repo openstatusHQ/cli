@@ -69,6 +69,10 @@ Rate limit: 3 requests per 60 seconds.`,
 				Name:  "region",
 				Usage: "Filter output to specific region codes, e.g. fra,iad (repeatable or comma-separated)",
 			},
+			&cli.BoolFlag{
+				Name:  "open",
+				Usage: "Open the shareable check report in your browser",
+			},
 		},
 		Action: runCheck,
 	}
@@ -160,6 +164,13 @@ func runCheck(ctx context.Context, cmd *cli.Command) error {
 			return nil
 		}
 		renderer.Footer(payload.URL, results, checkID)
+	}
+	if cmd.Bool("open") {
+		if target := shareURL(checkID); target != "" {
+			if err := output.OpenBrowser(target); err != nil {
+				output.PrintWarning("could not open browser (%v). Visit: %s", err, target)
+			}
+		}
 	}
 	return nil
 }

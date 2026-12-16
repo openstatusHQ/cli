@@ -13,12 +13,21 @@ import (
 	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/config"
 )
 
 type Whoami struct {
 	Name string `json:"name"`
 	Slug string `json:"slug"`
 	Plan string `json:"plan"`
+}
+
+// WhoamiOutput extends Whoami with local CLI session context (profile, auth source, API URL).
+type WhoamiOutput struct {
+	Whoami
+	Profile    string `json:"profile,omitempty"`
+	AuthSource string `json:"auth_source,omitempty"`
+	APIURL     string `json:"api_url,omitempty"`
 }
 
 // ErrUnauthorized is returned by Fetch when the API rejects the token.
@@ -57,6 +66,10 @@ func Fetch(ctx context.Context, httpClient *http.Client, apiKey string) (Whoami,
 }
 
 func GetWhoamiCmd(ctx context.Context, httpClient *http.Client, apiKey string, s *output.Spinner) error {
+	return GetWhoamiWithInfo(ctx, httpClient, apiKey, "", "", s)
+}
+
+func GetWhoamiWithInfo(ctx context.Context, httpClient *http.Client, apiKey string, profile string, authSource string, s *output.Spinner) error {
 	whoami, err := Fetch(ctx, httpClient, apiKey)
 	output.StopSpinner(s)
 	if errors.Is(err, ErrUnauthorized) {
@@ -67,15 +80,71 @@ func GetWhoamiCmd(ctx context.Context, httpClient *http.Client, apiKey string, s
 	}
 
 	if output.IsJSONOutput() {
-		return output.PrintJSON(whoami)
+		return output.PrintJSON(WhoamiOutput{
+			Whoami:     whoami,
+			Profile:    profile,
+			AuthSource: authSource,
+			APIURL:     api.BaseURL,
+		})
 	}
 
-	output.RenderKeyValue("Workspace:", [][]string{
+	rows := [][]string{
 		{"Name", whoami.Name},
 		{"Slug", whoami.Slug},
 		{"Plan", whoami.Plan},
-	})
+	}
+	if profile != "" {
+		rows = append(rows, []string{"Profile", profile})
+	}
+	if authSource != "" {
+		rows = append(rows, []string{"Auth", authSource})
+	}
+	rows = append(rows, []string{"API URL", api.BaseURL})
+	output.RenderKeyValue("Workspace:", rows)
 
+	return nil
+}
+
+// ResolveWorkspaceSlug looks up the workspace slug from saved profile metadata,
+// falling back to GET /v1/whoami when needed.
+func ResolveWorkspaceSlug(ctx context.Context, httpClient *http.Client, apiKey string) string {
+	profile, err := config.ActiveProfile()
+	if err == nil {
+		if meta, err := config.LoadProfileMeta(profile); err == nil && meta != nil && meta.WorkspaceSlug != "" {
+			return meta.WorkspaceSlug
+		}
+	}
+	if apiKey == "" {
+		return ""
+	}
+	if httpClient == nil {
+		httpClient = api.DefaultHTTPClient
+	}
+	w, err := Fetch(ctx, httpClient, apiKey)
+	if err != nil {
+		return ""
+	}
+	return w.Slug
+}
+
+// OpenDashboardResource opens the workspace dashboard page for a resource in the user's browser.
+func OpenDashboardResource(ctx context.Context, httpClient *http.Client, apiKey, resource, id string) error {
+	slug := ResolveWorkspaceSlug(ctx, httpClient, apiKey)
+	target := output.DashboardResourceURL(slug, resource, id)
+	return OpenURL(target)
+}
+
+// OpenURL opens target in the default browser or falls back to printing the URL.
+func OpenURL(target string) error {
+	if output.IsQuiet() {
+		fmt.Println(target)
+		return nil
+	}
+	if err := output.OpenBrowser(target); err != nil {
+		output.PrintWarning("could not open browser (%v). Visit: %s", err, target)
+		return nil
+	}
+	output.PrintHint("Opened %s", target)
 	return nil
 }
 
@@ -86,14 +155,15 @@ func WhoamiCmd() *cli.Command {
 		Aliases:   []string{"w"},
 		UsageText: "openstatus whoami",
 		Description: `Get your current workspace information.
-Displays the workspace name, slug, and plan.`,
+Displays the workspace name, slug, plan, profile, auth source, and API URL.`,
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
+			apiKey, authSource, err := auth.ResolveAccessTokenWithSource(ctx, cmd)
 			if err != nil {
 				return err
 			}
+			activeProfile, _ := config.ActiveProfile()
 			s := output.StartSpinner("Fetching workspace info...")
-			err = GetWhoamiCmd(ctx, api.DefaultHTTPClient, apiKey, s)
+			err = GetWhoamiWithInfo(ctx, api.DefaultHTTPClient, apiKey, activeProfile, authSource, s)
 			if err != nil {
 				return err
 			}

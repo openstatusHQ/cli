@@ -3,13 +3,16 @@ package monitors
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
 	monitorv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/monitor/v1"
 	"connectrpc.com/connect"
+	"github.com/fatih/color"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/auth"
@@ -225,6 +228,137 @@ func ListMonitorResponseLogsWithHTTPClient(ctx context.Context, httpClient *http
 	return ListMonitorResponseLogs(ctx, client, monitorId, limit, offset, from, to, nil)
 }
 
+// FollowMonitorResponseLogs polls for monitor HTTP response logs until ctx is
+// cancelled, printing unseen rows oldest-first without duplicating earlier rows.
+func FollowMonitorResponseLogs(
+	ctx context.Context,
+	client monitorv1connect.MonitorServiceClient,
+	monitorId string,
+	limit int32,
+	from string,
+	interval time.Duration,
+	w io.Writer,
+) error {
+	if monitorId == "" {
+		return output.UsageErrorf("monitor ID is required")
+	}
+	if output.IsJSONOutput() {
+		return output.UsageErrorf("--follow cannot be used with --json")
+	}
+	if limit <= 0 {
+		limit = 25
+	}
+
+	var fromMs int64
+	if from != "" {
+		var err error
+		fromMs, err = parseRFC3339ToUnixMillis(from)
+		if err != nil {
+			return err
+		}
+	}
+
+	seen := make(map[string]struct{})
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	first := true
+	for {
+		req := &monitorv1.ListMonitorHTTPResponseLogsRequest{
+			Id: monitorId,
+		}
+		req.SetLimit(limit)
+		if fromMs > 0 {
+			req.SetFromTimestamp(fromMs)
+		}
+
+		resp, err := client.ListMonitorHTTPResponseLogs(ctx, req)
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			err = explainHeartbeatLogsError(ctx, client, monitorId, err)
+			formatted := output.FormatError(err, "response logs", monitorId)
+			if first {
+				return formatted
+			}
+			output.PrintWarning("Could not refresh response logs: %v", formatted)
+		} else {
+			logs := resp.GetLogs()
+			var fresh []responseLogEntry
+			for _, l := range logs {
+				if _, ok := seen[l.GetId()]; ok {
+					continue
+				}
+				seen[l.GetId()] = struct{}{}
+				fresh = append(fresh, responseLogEntry{
+					ID:            l.GetId(),
+					MonitorID:     l.GetMonitorId(),
+					StatusCode:    l.GetStatusCode(),
+					Latency:       l.GetLatency(),
+					Region:        regionToString(l.GetRegion()),
+					RequestStatus: requestStatusToString(l.GetRequestStatus()),
+					Trigger:       triggerToString(l.GetTrigger()),
+					Timestamp:     formatUnixMillis(l.GetTimestamp()),
+				})
+			}
+
+			// API returns newest-first; reverse unseen items so streaming reads naturally top-to-bottom.
+			slices.Reverse(fresh)
+
+			if first {
+				if output.IsQuiet() {
+					for _, e := range fresh {
+						fmt.Fprintln(w, e.ID)
+					}
+				} else if len(fresh) > 0 {
+					tbl := output.NewTableTo(w, "ID", "Status", "Code", "Latency (ms)", "Region", "Timestamp")
+					for _, e := range fresh {
+						tbl.AddRow(e.ID, colorizeRequestStatus(e.RequestStatus), e.StatusCode, e.Latency, e.Region, output.FormatHumanTimestamp(e.Timestamp))
+					}
+					tbl.Print()
+				} else {
+					fmt.Fprintln(w, "Waiting for response logs...")
+				}
+				if w == os.Stdout && !output.IsQuiet() {
+					msg := fmt.Sprintf("Following response logs (every %s) · Ctrl-C to stop", interval)
+					if !color.NoColor {
+						fmt.Fprintln(os.Stderr, color.New(color.Faint).Sprint(msg))
+					} else {
+						fmt.Fprintln(os.Stderr, msg)
+					}
+				}
+			} else if len(fresh) > 0 {
+				for _, e := range fresh {
+					if output.IsQuiet() {
+						fmt.Fprintln(w, e.ID)
+						continue
+					}
+					id := e.ID
+					if !color.NoColor {
+						id = color.YellowString(id)
+					}
+					fmt.Fprintf(w, "%-10s  %-10s  %-4d  %-12d  %-6s  %s\n",
+						id,
+						colorizeRequestStatus(e.RequestStatus),
+						e.StatusCode,
+						e.Latency,
+						e.Region,
+						output.FormatHumanTimestamp(e.Timestamp),
+					)
+				}
+			}
+		}
+
+		first = false
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+		}
+	}
+}
+
 func GetMonitorLogsCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "logs",
@@ -257,6 +391,16 @@ func GetMonitorLogsCmd() *cli.Command {
 				Name:  "to",
 				Usage: "End of time window (RFC 3339 or relative, e.g. now, 10m)",
 			},
+			&cli.BoolFlag{
+				Name:    "follow",
+				Aliases: []string{"f"},
+				Usage:   "Stream new response logs continuously",
+			},
+			&cli.StringFlag{
+				Name:  "interval",
+				Usage: "Polling interval for --follow (e.g. 5s, 10s)",
+				Value: "5s",
+			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
@@ -270,6 +414,27 @@ func GetMonitorLogsCmd() *cli.Command {
 				if err != nil {
 					return err
 				}
+			}
+			if cmd.Bool("follow") {
+				if cmd.Int("offset") > 0 {
+					return output.UsageErrorf("--follow cannot be used with --offset")
+				}
+				if cmd.String("to") != "" {
+					return output.UsageErrorf("--follow cannot be used with --to")
+				}
+				interval, err := output.ParseInterval(cmd.String("interval"), 5*time.Second)
+				if err != nil {
+					return err
+				}
+				return FollowMonitorResponseLogs(
+					ctx,
+					client,
+					monitorId,
+					int32(cmd.Int("limit")),
+					cmd.String("from"),
+					interval,
+					os.Stdout,
+				)
 			}
 			s := output.StartSpinner("Fetching response logs...")
 			err = ListMonitorResponseLogs(

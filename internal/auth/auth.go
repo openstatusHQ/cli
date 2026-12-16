@@ -16,11 +16,65 @@ import (
 
 // ResolveAccessToken extracts the access token from CLI flags or falls back to saved token.
 func ResolveAccessToken(ctx context.Context, cmd *clilib.Command) (string, error) {
-	token := cmd.String("access-token")
-	if token == "" && cmd.Root() != nil {
-		token = cmd.Root().String("access-token")
+	tok, _, err := ResolveAccessTokenWithSource(ctx, cmd)
+	return tok, err
+}
+
+// ResolveAccessTokenWithSource resolves the access token and describes where
+// it came from (flag, environment variable, OAuth login, or token file).
+func ResolveAccessTokenWithSource(ctx context.Context, cmd *clilib.Command) (string, string, error) {
+	token := ""
+	if cmd != nil {
+		token = cmd.String("access-token")
+		if token == "" && cmd.Root() != nil {
+			token = cmd.Root().String("access-token")
+		}
 	}
-	return ResolveToken(ctx, token)
+	if token != "" {
+		if env := os.Getenv("OPENSTATUS_API_TOKEN"); env != "" && token == env && !hasAccessTokenFlag(os.Args[1:]) {
+			return token, "env (OPENSTATUS_API_TOKEN)", nil
+		}
+		return token, "flag (--access-token)", nil
+	}
+
+	creds, err := LoadOAuth()
+	if err != nil {
+		return "", "", err
+	}
+	if creds != nil {
+		tok, err := resolveOAuthToken(ctx, api.DefaultHTTPClient, creds)
+		if err != nil {
+			return "", "", err
+		}
+		return tok, "oauth", nil
+	}
+
+	tokenPath, err := config.TokenPath()
+	if err == nil {
+		data, readErr := os.ReadFile(tokenPath)
+		if readErr == nil {
+			tok := strings.TrimSpace(string(data))
+			if tok != "" {
+				return tok, "token file", nil
+			}
+		} else if !os.IsNotExist(readErr) {
+			return "", "", fmt.Errorf("failed to read token file %s: %w", tokenPath, readErr)
+		}
+	}
+
+	return "", "", output.NewError(output.KindUnauthenticated, "no API token found. Set OPENSTATUS_API_TOKEN env var, or run 'openstatus login'")
+}
+
+func hasAccessTokenFlag(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if a == "-t" || a == "--access-token" || strings.HasPrefix(a, "--access-token=") || strings.HasPrefix(a, "-t=") {
+			return true
+		}
+	}
+	return false
 }
 
 func ResolveToken(ctx context.Context, flagValue string) (string, error) {

@@ -3,10 +3,12 @@ package monitors
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
 	monitorv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/monitor/v1"
@@ -16,6 +18,7 @@ import (
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
 	"github.com/openstatusHQ/cli/internal/privatelocation"
+	"github.com/openstatusHQ/cli/internal/whoami"
 	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
@@ -130,6 +133,10 @@ func deriveGlobalStatus(regions []*monitorv1.RegionStatus) string {
 }
 
 func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string, monitorId string, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool, s *output.Spinner) error {
+	return getMonitorInfoTo(os.Stdout, ctx, httpClient, apiKey, monitorId, timeRange, timeRangeStr, showPingURL, s)
+}
+
+func getMonitorInfoTo(w io.Writer, ctx context.Context, httpClient *http.Client, apiKey string, monitorId string, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool, s *output.Spinner) error {
 	if monitorId == "" {
 		output.StopSpinner(s)
 		fmt.Fprintln(os.Stderr, "Usage: openstatus monitors info <monitor-id>")
@@ -191,7 +198,7 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 		regions = monitorConfig.GetDns().GetRegions()
 		privateLocationIDs = monitorConfig.GetDns().GetPrivateLocationIds()
 	case monitorConfig.HasHeartbeat():
-		return showHeartbeatMonitorInfo(ctx, client, monitorConfig.GetHeartbeat(), timeRange, timeRangeStr, showPingURL)
+		return showHeartbeatMonitorInfoTo(w, ctx, client, monitorConfig.GetHeartbeat(), timeRange, timeRangeStr, showPingURL)
 	default:
 		return output.UsageErrorf("unknown monitor type for monitor ID: %s", monitorId)
 	}
@@ -322,11 +329,11 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 	if monitor.Body != "" {
 		data = append(data, []string{"Body", output.Truncate(monitor.Body, 40)})
 	}
-	output.RenderKeyValue("Monitor:", data)
+	output.RenderKeyValueTo(w, "Monitor:", data)
 
 	// Section 2: Assertions
 	if len(monitor.Assertions) > 0 {
-		fmt.Println()
+		fmt.Fprintln(w)
 		var assertionData [][]string
 		for _, a := range monitor.Assertions {
 			val := fmt.Sprintf("%s %v", a.Compare, a.Target)
@@ -335,12 +342,12 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 			}
 			assertionData = append(assertionData, []string{a.Type, val})
 		}
-		output.RenderKeyValue("Assertions:", assertionData)
+		output.RenderKeyValueTo(w, "Assertions:", assertionData)
 	}
 
 	// Section 3: Region status
 	if statusResp != nil && len(statusResp.GetRegions()) > 0 {
-		fmt.Println()
+		fmt.Fprintln(w)
 		var regionData [][]string
 		for _, rs := range statusResp.GetRegions() {
 			regionData = append(regionData, []string{
@@ -348,12 +355,12 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 				colorizeStatus(monitorStatusToString(rs.GetStatus())),
 			})
 		}
-		output.RenderKeyValue("Region Status:", regionData)
+		output.RenderKeyValueTo(w, "Region Status:", regionData)
 	}
 
 	// Section 4: Summary
 	if summaryResp != nil {
-		fmt.Println()
+		fmt.Fprintln(w)
 		summaryData := [][]string{
 			{"Total Successful", fmt.Sprintf("%d", summaryResp.GetTotalSuccessful())},
 			{"Total Degraded", fmt.Sprintf("%d", summaryResp.GetTotalDegraded())},
@@ -367,7 +374,7 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 		if summaryResp.GetLastPingAt() != "" {
 			summaryData = append(summaryData, []string{"Last Ping", output.FormatHumanTimestamp(summaryResp.GetLastPingAt())})
 		}
-		output.RenderKeyValue(fmt.Sprintf("Summary (%s):", timeRangeStr), summaryData)
+		output.RenderKeyValueTo(w, fmt.Sprintf("Summary (%s):", timeRangeStr), summaryData)
 	}
 
 	return nil
@@ -401,7 +408,7 @@ func formatSeconds(seconds int64) string {
 // showHeartbeatMonitorInfo has its own view because the job pings OpenStatus: there
 // are no regions, and no latency to report (the API returns the percentiles as 0).
 // Status comes from the monitor itself, so GetMonitorStatus is not called.
-func showHeartbeatMonitorInfo(ctx context.Context, client monitorv1connect.MonitorServiceClient, m *monitorv1.HeartbeatMonitor, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool) error {
+func showHeartbeatMonitorInfoTo(w io.Writer, ctx context.Context, client monitorv1connect.MonitorServiceClient, m *monitorv1.HeartbeatMonitor, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool) error {
 	monitor, err := heartbeatMonitorToLocal(m)
 	if err != nil {
 		return err
@@ -465,19 +472,23 @@ func showHeartbeatMonitorInfo(ctx context.Context, client monitorv1connect.Monit
 		[]string{"Public", fmt.Sprintf("%t", monitor.Public)},
 	)
 
-	output.RenderKeyValue("Monitor:", data)
+	output.RenderKeyValueTo(w, "Monitor:", data)
 
 	if summaryResp != nil {
-		fmt.Println()
-		output.RenderKeyValue(fmt.Sprintf("Summary (%s):", timeRangeStr), [][]string{
+		fmt.Fprintln(w)
+		output.RenderKeyValueTo(w, fmt.Sprintf("Summary (%s):", timeRangeStr), [][]string{
 			{"Successful Pings", fmt.Sprintf("%d", summaryResp.GetTotalSuccessful())},
 			{"Failed Pings", fmt.Sprintf("%d", summaryResp.GetTotalFailed())},
 		})
 	}
 
 	if !showPingURL && !output.IsQuiet() {
-		fmt.Println()
-		output.PrintHint("Run with --show-ping-url to reveal the ping URL.")
+		fmt.Fprintln(w)
+		if w == os.Stdout {
+			output.PrintHint("Run with --show-ping-url to reveal the ping URL.")
+		} else {
+			fmt.Fprintln(w, "Run with --show-ping-url to reveal the ping URL.")
+		}
 	}
 
 	return nil
@@ -522,10 +533,22 @@ func GetMonitorInfoCmd() *cli.Command {
 			if err != nil {
 				return err
 			}
+			if cmd.Bool("watch") {
+				interval, err := output.ParseInterval(cmd.String("interval"), 10*time.Second)
+				if err != nil {
+					return err
+				}
+				return output.Watch(ctx, interval, func(ctx context.Context, w io.Writer) error {
+					return getMonitorInfoTo(w, ctx, api.DefaultHTTPClient, apiKey, monitorId, timeRange, timeRangeStr, cmd.Bool("show-ping-url"), nil)
+				})
+			}
 			s := output.StartSpinner("Fetching monitor details...")
 			err = GetMonitorInfo(ctx, api.DefaultHTTPClient, apiKey, monitorId, timeRange, timeRangeStr, cmd.Bool("show-ping-url"), s)
 			if err != nil {
 				return err
+			}
+			if cmd.Bool("web") {
+				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, "monitors", monitorId)
 			}
 			return nil
 		},
@@ -543,6 +566,20 @@ func GetMonitorInfoCmd() *cli.Command {
 			&cli.BoolFlag{
 				Name:  "show-ping-url",
 				Usage: "Reveal the ping URL of a heartbeat monitor",
+			},
+			&cli.BoolFlag{
+				Name:  "web",
+				Usage: "Open the monitor in the OpenStatus dashboard",
+			},
+			&cli.BoolFlag{
+				Name:    "watch",
+				Aliases: []string{"w"},
+				Usage:   "Refresh monitor status continuously",
+			},
+			&cli.StringFlag{
+				Name:  "interval",
+				Usage: "Polling interval for --watch (e.g. 5s, 10s, 1m)",
+				Value: "10s",
 			},
 		},
 	}

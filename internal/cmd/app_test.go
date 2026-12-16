@@ -38,11 +38,12 @@ func Test_NewApp(t *testing.T) {
 	t.Run("Has expected commands", func(t *testing.T) {
 		app := cmd.NewApp()
 
-		if len(app.Commands) != 15 {
-			t.Errorf("Expected 15 commands, got %d", len(app.Commands))
+		if len(app.Commands) != 18 {
+			t.Errorf("Expected 18 commands, got %d", len(app.Commands))
 		}
 
 		expectedCommands := map[string]bool{
+			"status":            false,
 			"check":             false,
 			"monitors":          false,
 			"status-report":     false,
@@ -55,6 +56,8 @@ func Test_NewApp(t *testing.T) {
 			"whoami":            false,
 			"login":             false,
 			"logout":            false,
+			"profile":           false,
+			"open":              false,
 			"terraform":         false,
 			"version":           false,
 			"completion":        false,

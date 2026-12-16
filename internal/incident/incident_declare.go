@@ -12,6 +12,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 const (
@@ -206,7 +207,7 @@ In scripts, pass every required flag.`,
 			}
 
 			if missing := missingDeclareFlags(p); len(missing) > 0 {
-				if output.IsJSONOutput() || !output.IsStdinTerminal() {
+				if !wizard.CanPrompt() {
 					return output.UsageErrorf("missing required flags: %s", strings.Join(missing, ", "))
 				}
 				if err := validateProvidedDeclareFlags(p); err != nil {

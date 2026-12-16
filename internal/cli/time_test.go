@@ -67,6 +67,13 @@ func Test_ParseRelativeOrRFC3339(t *testing.T) {
 		{"1w", false, now.Add(7 * 24 * time.Hour), false},
 		{"yesterday", true, time.Time{}, true},
 		{"", true, time.Time{}, true},
+		{"++1h", true, time.Time{}, true},
+		{"-+1h", true, time.Time{}, true},
+		{"+ 1h", true, time.Time{}, true},
+		{"NaNd", true, time.Time{}, true},
+		{"Infd", true, time.Time{}, true},
+		{"1e30d", true, time.Time{}, true},
+		{"0s", true, time.Time{}, true},
 	}
 
 	for _, tc := range cases {
@@ -77,6 +84,31 @@ func Test_ParseRelativeOrRFC3339(t *testing.T) {
 		}
 		if !tc.wantErr && !got.Equal(tc.want) {
 			t.Errorf("ParseRelativeOrRFC3339(%q) = %s, want %s", tc.raw, got, tc.want)
+		}
+	}
+}
+
+func Test_ParseDuration(t *testing.T) {
+	t.Parallel()
+
+	for _, ok := range []struct {
+		raw  string
+		want time.Duration
+	}{
+		{"30m", 30 * time.Minute},
+		{"2h", 2 * time.Hour},
+		{"1.5d", 36 * time.Hour},
+		{"1w", 7 * 24 * time.Hour},
+	} {
+		got, err := cli.ParseDuration(ok.raw)
+		if err != nil || got != ok.want {
+			t.Errorf("ParseDuration(%q) = (%v, %v), want (%v, nil)", ok.raw, got, err, ok.want)
+		}
+	}
+
+	for _, bad := range []string{"", "0s", "-5m", "-2d", "NaNd", "Infd", "+Infd", "1e30d", "110000d", "abc"} {
+		if _, err := cli.ParseDuration(bad); err == nil {
+			t.Errorf("ParseDuration(%q) = nil error, want error", bad)
 		}
 	}
 }

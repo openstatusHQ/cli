@@ -261,7 +261,7 @@ pager. When piped, prints only the markdown body, so it can be edited and sent
 back with 'openstatus inc pm edit <ID> --file postmortem.md'.`,
 		Flags: []cli.Flag{accessTokenFlag()},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireOrPickID(ctx, cmd, client, pmShowUsage)
+			id, err := requireOrPickID(ctx, cmd, client, pmShowUsage, true)
 			if err != nil {
 				return err
 			}
@@ -296,13 +296,13 @@ func postmortemEditCmd() *cli.Command {
 			},
 		},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireOrPickID(ctx, cmd, client, pmEditUsage)
+			id, err := requireOrPickID(ctx, cmd, client, pmEditUsage, true)
 			if err != nil {
 				return err
 			}
 
 			var content string
-			if !cmd.IsSet("file") && !cmd.IsSet("content") && wizard.CanPrompt() {
+			if !cmd.IsSet("file") && !cmd.IsSet("content") && wizard.CanEdit() {
 				fs := output.StartSpinner("Fetching current postmortem...")
 				existing, fetchErr := GetPostmortem(ctx, client, id)
 				output.StopSpinner(fs)
@@ -320,6 +320,9 @@ func postmortemEditCmd() *cli.Command {
 				if strings.TrimSpace(edited) == "" || edited == trimTrailingNewline(initial) {
 					output.PrintHint("No changes made.")
 					return nil
+				}
+				if utf8.RuneCountInString(edited) > maxPostmortemLen {
+					return output.UsageErrorf("postmortem is too long: maximum %d characters", maxPostmortemLen)
 				}
 				content = edited
 			} else {
@@ -355,7 +358,7 @@ func postmortemApproveCmd() *cli.Command {
 			autoAcceptFlag(),
 		},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireOrPickID(ctx, cmd, client, pmApproveUsage)
+			id, err := requireOrPickID(ctx, cmd, client, pmApproveUsage, true)
 			if err != nil {
 				return err
 			}

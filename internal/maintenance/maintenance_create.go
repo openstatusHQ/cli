@@ -12,6 +12,7 @@ import (
 
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 func CreateMaintenance(ctx context.Context, client maintenancev1connect.MaintenanceServiceClient, title, message, from, to, pageId string, componentIds []string, notify bool) (*maintenancev1.Maintenance, error) {
@@ -104,8 +105,8 @@ func GetMaintenanceCreateCmd() *cli.Command {
 
 			now := time.Now().UTC()
 			var dur time.Duration
-			if rawDur := cmd.String("duration"); rawDur != "" {
-				dur, err = output.ParseDuration(rawDur)
+			if cmd.IsSet("duration") {
+				dur, err = output.ParseDuration(cmd.String("duration"))
 				if err != nil {
 					return err
 				}
@@ -119,35 +120,46 @@ func GetMaintenanceCreateCmd() *cli.Command {
 				To:      cmd.String("to"),
 				Notify:  cmd.Bool("notify"),
 			}
+
+			var fromSet, toSet bool
+			var parsedFrom time.Time
 			if inputs.From != "" {
-				fromTime, err := output.ParseRelativeOrRFC3339(inputs.From, now, false)
+				parsedFrom, err = output.ParseRelativeOrRFC3339(inputs.From, now, false)
 				if err != nil {
 					return err
 				}
-				inputs.From = fromTime.Format(time.RFC3339)
+				inputs.From = parsedFrom.Format(time.RFC3339)
+				fromSet = true
 				if dur > 0 {
-					inputs.To = fromTime.Add(dur).Format(time.RFC3339)
+					inputs.To = parsedFrom.Add(dur).Format(time.RFC3339)
+					toSet = true
 				}
-			} else if dur > 0 && inputs.To == "" {
-				inputs.From = now.Format(time.RFC3339)
-				inputs.To = now.Add(dur).Format(time.RFC3339)
 			}
 			if inputs.To != "" && dur == 0 {
-				toTime, err := output.ParseRelativeOrRFC3339(inputs.To, now, false)
+				base := now
+				if fromSet {
+					base = parsedFrom
+				}
+				parsedTo, err := output.ParseRelativeOrRFC3339(inputs.To, base, false)
 				if err != nil {
 					return err
 				}
-				inputs.To = toTime.Format(time.RFC3339)
+				inputs.To = parsedTo.Format(time.RFC3339)
+				toSet = true
 			}
 			if ids := cmd.String("component-ids"); ids != "" {
 				inputs.ComponentIDs = output.SplitList(ids)
 			}
 
 			needsWizard := inputs.Title == "" || inputs.Message == "" ||
-				inputs.From == "" || inputs.To == "" || inputs.PageID == ""
+				inputs.PageID == "" || (!fromSet && dur == 0) || (dur == 0 && !toSet)
 
 			if needsWizard {
-				if output.IsJSONOutput() || !output.IsStdinTerminal() {
+				if !wizard.CanPrompt() {
+					if dur > 0 && !fromSet {
+						inputs.From = now.Format(time.RFC3339)
+						inputs.To = now.Add(dur).Format(time.RFC3339)
+					}
 					var missing []string
 					if inputs.Title == "" {
 						missing = append(missing, "--title")
@@ -158,7 +170,7 @@ func GetMaintenanceCreateCmd() *cli.Command {
 					if inputs.From == "" {
 						missing = append(missing, "--from")
 					}
-					if inputs.To == "" {
+					if inputs.To == "" && dur == 0 {
 						missing = append(missing, "--to")
 					}
 					if inputs.PageID == "" {
@@ -166,15 +178,23 @@ func GetMaintenanceCreateCmd() *cli.Command {
 					}
 					return output.UsageErrorf("missing required flags: %s", strings.Join(missing, ", "))
 				}
-				inputs, err = runCreateWizard(ctx, apiKey, inputs)
+				inputs, err = runCreateWizard(ctx, apiKey, inputs, dur)
 				if err != nil {
 					return err
 				}
 			}
 
-			fromTime, err := output.ParseRelativeOrRFC3339(inputs.From, now, false)
+			// Re-read current time after wizard prompts so "now" reflects completion time.
+			postNow := time.Now().UTC()
+			if !fromSet && inputs.From == "" && dur > 0 {
+				inputs.From = postNow.Format(time.RFC3339)
+			}
+			fromTime, err := output.ParseRelativeOrRFC3339(inputs.From, postNow, false)
 			if err != nil {
 				return err
+			}
+			if dur > 0 {
+				inputs.To = fromTime.Add(dur).Format(time.RFC3339)
 			}
 			toTime, err := output.ParseRelativeOrRFC3339(inputs.To, fromTime, false)
 			if err != nil {

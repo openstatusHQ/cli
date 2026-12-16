@@ -132,7 +132,7 @@ func GetMaintenanceInfoCmd() *cli.Command {
 			client := NewMaintenanceClient(apiKey)
 			if maintenanceId == "" && wizard.CanPrompt() {
 				ms := output.StartSpinner("Fetching maintenances...")
-				items, _, listErr := api.List(ctx, 50, func(ctx context.Context, limit, offset int32) ([]*maintenancev1.MaintenanceSummary, int32, error) {
+				items, listErr := api.ListAll(ctx, func(ctx context.Context, limit, offset int32) ([]*maintenancev1.MaintenanceSummary, int32, error) {
 					req := &maintenancev1.ListMaintenancesRequest{}
 					req.SetLimit(limit)
 					req.SetOffset(offset)

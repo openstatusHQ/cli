@@ -116,8 +116,27 @@ func TestComputeSummary_AllSuccess(t *testing.T) {
 	if s.MeanLatency != 60 {
 		t.Errorf("mean = %d, want 60", s.MeanLatency)
 	}
-	if s.P50Latency != 60 || s.P95Latency != 60 {
-		t.Errorf("p50/p95 = %d/%d, want 60/60", s.P50Latency, s.P95Latency)
+	if s.P50Latency != 60 || s.P95Latency != 90 {
+		t.Errorf("p50/p95 = %d/%d, want 60/90", s.P50Latency, s.P95Latency)
+	}
+
+	// 2 elements: nearest-rank P50 is 30, P95 is 500 (not minimum).
+	s2 := computeSummary([]RegionResult{
+		{Region: "fra", State: "success", Latency: 30},
+		{Region: "syd", State: "success", Latency: 500},
+	})
+	if s2.P50Latency != 30 || s2.P95Latency != 500 {
+		t.Errorf("2-elem p50/p95 = %d/%d, want 30/500", s2.P50Latency, s2.P95Latency)
+	}
+
+	// 28 elements (10..280): ceil(0.95*28)-1 = 26 -> 270.
+	results28 := make([]RegionResult, 28)
+	for i := range results28 {
+		results28[i] = RegionResult{Region: "fra", State: "success", Latency: int64((i + 1) * 10)}
+	}
+	s28 := computeSummary(results28)
+	if s28.P50Latency != 140 || s28.P95Latency != 270 {
+		t.Errorf("28-elem p50/p95 = %d/%d, want 140/270", s28.P50Latency, s28.P95Latency)
 	}
 	if s.Fastest == nil || s.Fastest.Region != "fra" || s.Fastest.Latency != 30 {
 		t.Errorf("fastest = %+v, want fra/30", s.Fastest)

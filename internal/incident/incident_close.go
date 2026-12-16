@@ -51,7 +51,7 @@ postmortem. Requires an approved postmortem, or --skip-postmortem.`,
 			autoAcceptFlag(),
 		},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireOrPickID(ctx, cmd, client, closeUsage)
+			id, err := requireOrPickID(ctx, cmd, client, closeUsage, false)
 			if err != nil {
 				return err
 			}

@@ -6,9 +6,14 @@ import (
 	output "github.com/openstatusHQ/cli/internal/cli"
 )
 
-// CanPrompt reports whether interactive prompts are appropriate for the current invocation.
+// CanPrompt reports whether interactive terminal prompts are appropriate.
 func CanPrompt() bool {
-	return output.IsStdinTerminal() && !output.IsJSONOutput() && !output.IsQuiet()
+	return output.IsStdinTerminal() && output.IsStderrTerminal() && !output.IsJSONOutput() && !output.IsQuiet()
+}
+
+// CanEdit reports whether launching an interactive $EDITOR on the terminal is safe.
+func CanEdit() bool {
+	return CanPrompt() && output.IsTerminal()
 }
 
 // PickOne shows a filterable select prompt and returns the chosen value.

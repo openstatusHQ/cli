@@ -74,16 +74,16 @@ func GetIncidentNoteCmd() *cli.Command {
 			},
 		},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireOrPickID(ctx, cmd, client, noteUsage)
+			id, err := requireOrPickID(ctx, cmd, client, noteUsage, false)
 			if err != nil {
 				return err
 			}
 			var message string
-			if cmd.String("message") == "" {
-				if !wizard.CanPrompt() {
+			if !cmd.IsSet("message") {
+				if !wizard.CanEdit() {
 					return output.UsageErrorf("missing required flags: --message")
 				}
-				edited, editErr := output.EditInEditor("\n# Enter incident note (lines starting with # are ignored)\n", ".md")
+				edited, editErr := output.EditInEditor("\n<!-- Enter incident note above (lines with <!-- ... --> are ignored) -->\n", ".md")
 				if editErr != nil {
 					return editErr
 				}

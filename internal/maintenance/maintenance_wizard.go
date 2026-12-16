@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/huh"
 
@@ -25,7 +26,7 @@ type createInputs struct {
 	Confirmed      bool
 }
 
-func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs) (*createInputs, error) {
+func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs, dur time.Duration) (*createInputs, error) {
 	inputs := *prefilled
 
 	s := output.StartSpinner("Fetching status pages...")
@@ -41,7 +42,7 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 	if inputs.PageID == "" {
 		if len(pages) == 1 {
 			inputs.PageID = pages[0].GetId()
-			output.PrintHint("Using status page: %s (%s)", pages[0].GetTitle(), statuspage.StatusPageURL(pages[0]))
+			output.PrintStderrHint("Using status page: %s (%s)", pages[0].GetTitle(), statuspage.StatusPageURL(pages[0]))
 		} else {
 			pageOptions := make([]huh.Option[string], 0, len(pages))
 			for _, p := range pages {
@@ -133,7 +134,7 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 			Value(&inputs.From))
 	}
 
-	if inputs.To == "" {
+	if dur == 0 && inputs.To == "" {
 		fields = append(fields, huh.NewInput().
 			Title("To (RFC 3339 or duration from start)").
 			Placeholder("+2h, 2h, or 2026-12-16T17:00:00Z").
@@ -162,11 +163,15 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 				}
 				lines = append(lines, [2]string{"Components", strings.Join(names, ", ")})
 			}
+			toSummary := inputs.To
+			if toSummary == "" && dur > 0 {
+				toSummary = fmt.Sprintf("start + %s", dur)
+			}
 			lines = append(lines,
 				[2]string{"Title", inputs.Title},
 				[2]string{"Message", inputs.Message},
 				[2]string{"From", inputs.From},
-				[2]string{"To", inputs.To},
+				[2]string{"To", toSummary},
 			)
 			notifyStr := "no"
 			if inputs.Notify {

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -56,9 +57,22 @@ Setup:
 			if comp == nil {
 				return fmt.Errorf("shell completion is not enabled")
 			}
-			comp.Writer = cmd.Root().Writer
+			var buf bytes.Buffer
+			comp.Writer = &buf
 			comp.ErrWriter = cmd.Root().ErrWriter
-			return comp.Run(context.Background(), []string{internalCompletionCmdName, target})
+			if err := comp.Run(ctx, []string{internalCompletionCmdName, target}); err != nil {
+				return err
+			}
+			script := buf.String()
+			if target == "pwsh" {
+				// Replace file-name lookup ($MyInvocation.MyCommand.Name) so
+				// `openstatus completion powershell | Out-String | Invoke-Expression` works.
+				rootName := cmd.Root().Name
+				script = strings.ReplaceAll(script, "$fn = $($MyInvocation.MyCommand.Name)\n$name = $fn -replace \"(.*)\\.ps1$\", '$1'\n", "")
+				script = strings.ReplaceAll(script, "-CommandName $name", fmt.Sprintf("-CommandName '%s'", rootName))
+			}
+			_, err := fmt.Fprint(cmd.Root().Writer, script)
+			return err
 		},
 	}
 }
@@ -73,6 +87,9 @@ var globalEnumFlagValues = map[string][]string{
 }
 
 func enumValuesForCommand(cmd *cli.Command, flag string) []string {
+	if !cmdHasFlag(cmd, flag) {
+		return nil
+	}
 	if vals, ok := globalEnumFlagValues[flag]; ok {
 		return vals
 	}
@@ -96,18 +113,70 @@ func enumValuesForCommand(cmd *cli.Command, flag string) []string {
 	return nil
 }
 
-func lastNonCompletionArg(args []string) string {
-	filtered := make([]string, 0, len(args))
+func cmdHasFlag(cmd *cli.Command, name string) bool {
+	if cmd == nil || name == "" {
+		return false
+	}
+	for _, f := range cmd.Flags {
+		if slices.Contains(f.Names(), name) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseEnumCompletionFlag(tok string) (flagName string, ok bool) {
+	if tok == "-X" {
+		return "method", true
+	}
+	if strings.HasPrefix(tok, "--") && !strings.Contains(tok, "=") && len(tok) > 2 {
+		return strings.TrimPrefix(tok, "--"), true
+	}
+	return "", false
+}
+
+// completeEnumValues returns enum suggestions when args is awaiting a value for
+// a supported enum flag (either bash/zsh `[... --flag]` or fish `[... --flag prefix]`).
+func completeEnumValues(cmd *cli.Command, args []string) ([]string, bool) {
+	cleaned := make([]string, 0, len(args))
 	for _, a := range args {
 		if a == "--generate-shell-completion" {
 			continue
 		}
-		filtered = append(filtered, a)
+		cleaned = append(cleaned, a)
 	}
-	if len(filtered) == 0 {
-		return ""
+	if len(cleaned) == 0 {
+		return nil, false
 	}
-	return filtered[len(filtered)-1]
+
+	var flagTok, prefix string
+	last := cleaned[len(cleaned)-1]
+	if name, ok := parseEnumCompletionFlag(last); ok {
+		flagTok = name
+	} else if len(cleaned) >= 2 && !strings.HasPrefix(last, "-") {
+		if name, ok := parseEnumCompletionFlag(cleaned[len(cleaned)-2]); ok {
+			flagTok = name
+			prefix = last
+		}
+	}
+	if flagTok == "" {
+		return nil, false
+	}
+
+	vals := enumValuesForCommand(cmd, flagTok)
+	if len(vals) == 0 {
+		return nil, false
+	}
+	if prefix == "" {
+		return vals, true
+	}
+	var out []string
+	for _, v := range vals {
+		if strings.HasPrefix(v, prefix) {
+			out = append(out, v)
+		}
+	}
+	return out, true
 }
 
 func attachEnumCompletions(cmds []*cli.Command) {
@@ -117,28 +186,11 @@ func attachEnumCompletions(cmds []*cli.Command) {
 			continue
 		}
 		c.ShellComplete = func(ctx context.Context, cmd *cli.Command) {
-			prev := lastNonCompletionArg(os.Args[1:])
-			if strings.HasPrefix(prev, "--") && !strings.Contains(prev, "=") {
-				name := strings.TrimPrefix(prev, "--")
-				if vals := enumValuesForCommand(cmd, name); len(vals) > 0 {
-					w := cmd.Root().Writer
-					for _, v := range vals {
-						fmt.Fprintln(w, v)
-					}
-					return
-				}
-			}
-			// Check short flags for method (-X)
-			if prev == "-X" {
+			if vals, ok := completeEnumValues(cmd, os.Args[1:]); ok {
 				w := cmd.Root().Writer
-				for _, v := range globalEnumFlagValues["method"] {
+				for _, v := range vals {
 					fmt.Fprintln(w, v)
 				}
-				return
-			}
-			// Avoid printing hidden internal completion command in suggestions
-			if slices.Contains(cmd.Names(), cmd.Root().Name) {
-				cli.DefaultCompleteWithFlags(ctx, cmd)
 				return
 			}
 			cli.DefaultCompleteWithFlags(ctx, cmd)

@@ -125,3 +125,21 @@ func Test_InitColorSettings(t *testing.T) {
 		})
 	}
 }
+
+func Test_FormatHyperlink(t *testing.T) {
+	t.Parallel()
+
+	if got := cli.FormatHyperlink("https://openstatus.dev/x", "View", true); got != "\x1b]8;;https://openstatus.dev/x\x1b\\View\x1b]8;;\x1b\\" {
+		t.Errorf("valid hyperlink got %q", got)
+	}
+	for _, unsafe := range []string{
+		"https://openstatus.dev/\x1b]0;pwn\x07",
+		"javascript:alert(1)",
+		"file:///etc/passwd",
+		"-flag",
+	} {
+		if got := cli.FormatHyperlink(unsafe, "View", true); got != "View" {
+			t.Errorf("FormatHyperlink(%q) = %q, want plain %q", unsafe, got, "View")
+		}
+	}
+}

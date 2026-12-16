@@ -20,6 +20,76 @@ func resolveEditor() string {
 	return "vi"
 }
 
+// splitEditorCommand splits an editor command string into executable + arguments,
+// respecting single quotes, double quotes, and backslash escapes. An exact match
+// to a regular file is returned unsplit so unquoted paths with spaces also work.
+func splitEditorCommand(raw string) ([]string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, UsageErrorf("no editor configured; set $EDITOR or $VISUAL")
+	}
+	if info, err := os.Stat(raw); err == nil && !info.IsDir() {
+		return []string{raw}, nil
+	}
+
+	var (
+		args    []string
+		cur     strings.Builder
+		inToken bool
+		quote   rune
+		escaped bool
+	)
+	flush := func() {
+		if inToken {
+			args = append(args, cur.String())
+			cur.Reset()
+			inToken = false
+		}
+	}
+
+	for _, r := range raw {
+		if escaped {
+			cur.WriteRune(r)
+			escaped = false
+			inToken = true
+			continue
+		}
+		if quote != 0 {
+			switch {
+			case r == quote:
+				quote = 0
+			case r == '\\' && quote == '"':
+				escaped = true
+			default:
+				cur.WriteRune(r)
+			}
+			inToken = true
+			continue
+		}
+		switch r {
+		case '\\':
+			escaped = true
+			inToken = true
+		case '\'', '"':
+			quote = r
+			inToken = true
+		case ' ', '\t', '\n', '\r':
+			flush()
+		default:
+			cur.WriteRune(r)
+			inToken = true
+		}
+	}
+	if escaped || quote != 0 {
+		return nil, UsageErrorf("invalid $EDITOR command %q: unterminated quote or escape", raw)
+	}
+	flush()
+	if len(args) == 0 {
+		return nil, UsageErrorf("no editor configured; set $EDITOR or $VISUAL")
+	}
+	return args, nil
+}
+
 // EditInEditor writes initial content to a temporary file with the given
 // extension (e.g. ".md"), opens the user's editor, and returns the resulting text.
 func EditInEditor(initial, ext string) (string, error) {
@@ -41,9 +111,9 @@ func EditInEditor(initial, ext string) (string, error) {
 		return "", fmt.Errorf("close temp file: %w", err)
 	}
 
-	parts := strings.Fields(resolveEditor())
-	if len(parts) == 0 {
-		return "", UsageErrorf("no editor configured; set $EDITOR or $VISUAL")
+	parts, err := splitEditorCommand(resolveEditor())
+	if err != nil {
+		return "", err
 	}
 	cmd := exec.Command(parts[0], append(parts[1:], path)...)
 	cmd.Stdin = os.Stdin
@@ -60,11 +130,14 @@ func EditInEditor(initial, ext string) (string, error) {
 	return strings.TrimSuffix(strings.TrimSuffix(string(data), "\n"), "\r"), nil
 }
 
-// StripEditorComments removes lines starting with '#' from editor output.
+// StripEditorComments normalizes CRLF newlines and strips full-line HTML
+// instruction comments (<!-- ... -->) while preserving Markdown headings and code.
 func StripEditorComments(raw string) string {
+	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
 	var kept []string
-	for _, line := range strings.Split(raw, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "#") {
+	for _, line := range strings.Split(normalized, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "<!--") && strings.HasSuffix(trimmed, "-->") {
 			continue
 		}
 		kept = append(kept, line)

@@ -155,6 +155,10 @@ func runCheck(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	if renderer != nil {
+		if len(regionFilter) > 0 && len(results) == 0 {
+			output.PrintWarning("No regions matched --region filter.")
+			return nil
+		}
 		renderer.Footer(payload.URL, results, checkID)
 	}
 	return nil
@@ -245,6 +249,13 @@ func sortResults(results []RegionResult, mode string) {
 				return 1
 			}
 		case "status":
+			aValid, bValid := a.Status > 0, b.Status > 0
+			if aValid != bValid {
+				if aValid {
+					return -1
+				}
+				return 1
+			}
 			if a.Status != b.Status {
 				if a.Status < b.Status {
 					return -1
@@ -313,7 +324,7 @@ func shareURL(checkID string) string {
 	if checkID == "" {
 		return ""
 	}
-	return "https://www.openstatus.dev/play/checker/" + checkID
+	return "https://www.openstatus.dev/play/checker/" + url.PathEscape(checkID)
 }
 
 func formatRunError(err error) error {

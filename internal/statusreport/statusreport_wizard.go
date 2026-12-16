@@ -139,7 +139,7 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 	if inputs.PageID == "" {
 		if len(pages) == 1 {
 			inputs.PageID = pages[0].GetId()
-			output.PrintHint("Using status page: %s (%s)", pages[0].GetTitle(), statuspage.StatusPageURL(pages[0]))
+			output.PrintStderrHint("Using status page: %s (%s)", pages[0].GetTitle(), statuspage.StatusPageURL(pages[0]))
 		} else {
 			pageOptions := make([]huh.Option[string], 0, len(pages))
 			for _, p := range pages {
@@ -375,14 +375,15 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 	getReq := &status_reportv1.GetStatusReportRequest{}
 	getReq.SetId(inputs.ReportID)
 	detail, err := client.GetStatusReport(ctx, getReq)
-	output.StopSpinner(s)
 	if err != nil {
+		output.StopSpinner(s)
 		return nil, output.FormatError(err, "status-report", inputs.ReportID)
 	}
 	report := detail.GetStatusReport()
 
 	affectedIDs := affectedOrder(report)
 	inputs.componentNames = wizard.ResolveComponentNames(ctx, apiKey, affectedIDs)
+	output.StopSpinner(s)
 
 	compLabel := func(id string) string {
 		if name := inputs.componentNames[id]; name != "" {

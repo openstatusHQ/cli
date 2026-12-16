@@ -208,7 +208,7 @@ func GetStatusPageInfoCmd() *cli.Command {
 				}
 				if len(pages) == 1 {
 					pageId = pages[0].GetId()
-					output.PrintHint("Using status page: %s", pages[0].GetTitle())
+					output.PrintStderrHint("Using status page: %s", pages[0].GetTitle())
 				} else {
 					opts := make([]huh.Option[string], 0, len(pages))
 					for _, p := range pages {

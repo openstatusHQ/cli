@@ -226,7 +226,7 @@ picker for the monitors to attach.`,
 			}
 
 			if params.Name == "" {
-				if output.IsJSONOutput() || !output.IsStdinTerminal() {
+				if !wizard.CanPrompt() {
 					return output.UsageErrorf("missing required flags: --name")
 				}
 				params, err = runCreateWizard(ctx, newMonitorClient(api.DefaultHTTPClient, apiKey), params)

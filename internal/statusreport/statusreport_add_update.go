@@ -14,6 +14,7 @@ import (
 
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type AddStatusReportUpdateParams struct {
@@ -194,7 +195,7 @@ func GetStatusReportAddUpdateCmd() *cli.Command {
 				inputs.Message == ""
 
 			if needsWizard {
-				if output.IsJSONOutput() || !output.IsStdinTerminal() {
+				if !wizard.CanPrompt() {
 					var missing []string
 					if inputs.ReportID == "" {
 						missing = append(missing, "<report-id>")

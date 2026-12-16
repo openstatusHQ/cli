@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/huh"
 	"github.com/urfave/cli/v3"
 
+	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
 	"github.com/openstatusHQ/cli/internal/wizard"
@@ -90,8 +91,8 @@ func getStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 	resp, err := client.GetStatusReport(ctx, &status_reportv1.GetStatusReportRequest{
 		Id: reportId,
 	})
-	output.StopSpinner(s)
 	if err != nil {
+		output.StopSpinner(s)
 		return output.FormatError(err, "status-report", reportId)
 	}
 
@@ -101,6 +102,7 @@ func getStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 	current := currentImpacts(report.GetUpdates())
 
 	if output.IsJSONOutput() {
+		output.StopSpinner(s)
 		return output.PrintJSON(toStatusReportDetail(report, affected, current))
 	}
 
@@ -108,6 +110,7 @@ func getStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 	if apiKey != "" && len(affected) > 0 {
 		componentNames = wizard.ResolveComponentNames(ctx, apiKey, affected)
 	}
+	output.StopSpinner(s)
 	compLabel := func(id string) string {
 		if name := componentNames[id]; name != "" {
 			return fmt.Sprintf("%s (%s)", name, id)
@@ -220,11 +223,12 @@ func GetStatusReportInfoCmd() *cli.Command {
 			}
 			reportId := cmd.Args().Get(0)
 			if reportId == "" && wizard.CanPrompt() {
+				client := NewStatusReportClient(apiKey)
 				rs := output.StartSpinner("Fetching status reports...")
-				reports, listErr := fetchStatusReports(ctx, apiKey)
+				reports, listErr := api.ListAll(ctx, statusReportsPage(client, nil))
 				output.StopSpinner(rs)
 				if listErr != nil {
-					return listErr
+					return output.FormatError(listErr, "status-report", "")
 				}
 				if len(reports) == 0 {
 					return output.NewError(output.KindNotFound, "no status reports found")

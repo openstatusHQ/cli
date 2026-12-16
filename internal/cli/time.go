@@ -2,9 +2,11 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/fatih/color"
 )
@@ -96,7 +98,7 @@ func ParseDuration(raw string) (time.Duration, error) {
 		return 0, UsageErrorf("invalid duration %q: expected e.g. 30m, 1h, 2d, 1w", raw)
 	}
 	val, err := strconv.ParseFloat(numStr, 64)
-	if err != nil || val <= 0 {
+	if err != nil || math.IsNaN(val) || math.IsInf(val, 0) || val <= 0 || val > float64(math.MaxInt64)/float64(mult) {
 		return 0, UsageErrorf("invalid duration %q: expected e.g. 30m, 1h, 2d, 1w", raw)
 	}
 	return time.Duration(val * float64(mult)), nil
@@ -129,6 +131,9 @@ func ParseRelativeOrRFC3339(raw string, now time.Time, defaultPast bool) (time.T
 	case strings.HasPrefix(s, "-"):
 		sign = -1
 		durStr = strings.TrimPrefix(s, "-")
+	}
+	if durStr == "" || durStr[0] == '+' || durStr[0] == '-' || unicode.IsSpace(rune(durStr[0])) {
+		return time.Time{}, UsageErrorf("invalid RFC 3339 timestamp or relative duration %q (e.g. 2026-10-16T10:30:00Z, 1h, 7d, now)", raw)
 	}
 
 	d, err := ParseDuration(durStr)

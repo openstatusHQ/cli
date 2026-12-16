@@ -164,7 +164,7 @@ func newStatusVerbCmd(v statusVerb) *cli.Command {
   openstatus inc %s 42 --note "..."`, v.name, v.name),
 		Flags: flags,
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireOrPickID(ctx, cmd, client, usage)
+			id, err := requireOrPickID(ctx, cmd, client, usage, false)
 			if err != nil {
 				return err
 			}

@@ -67,6 +67,16 @@ func TestSortAndFilterResults(t *testing.T) {
 	if in[0].Region != "fra" || in[1].Region != "syd" || in[2].Region != "iad" {
 		t.Errorf("unexpected latency sort order: %+v", in)
 	}
+
+	inStatus := []RegionResult{
+		{Region: "iad", State: "error", Status: 0},
+		{Region: "syd", State: "error", Status: 502},
+		{Region: "fra", State: "success", Status: 200},
+	}
+	sortResults(inStatus, "status")
+	if inStatus[0].Region != "fra" || inStatus[1].Region != "syd" || inStatus[2].Region != "iad" {
+		t.Errorf("unexpected status sort order: %+v", inStatus)
+	}
 }
 
 func TestParseHeaders(t *testing.T) {

@@ -14,12 +14,36 @@ $ openstatus [GLOBAL FLAGS] [COMMAND] [COMMAND FLAGS] [ARGUMENTS...]
 
 Global flags:
 
-| Name             | Description               | Type | Default value | Environment variables |
-|------------------|---------------------------|------|:-------------:|:---------------------:|
-| `--json`         | Output results as JSON    | bool |    `false`    |        *none*         |
-| `--no-color`     | Disable colored output    | bool |    `false`    |        *none*         |
-| `--quiet` (`-q`) | Suppress non-error output | bool |    `false`    |        *none*         |
-| `--debug`        | Enable debug output       | bool |    `false`    |        *none*         |
+| Name                        | Description                    | Type   | Default value |  Environment variables |
+|-----------------------------|--------------------------------|--------|:-------------:|:----------------------:|
+| `--json`                    | Output results as JSON         | bool   |    `false`    |         *none*         |
+| `--no-color`                | Disable colored output         | bool   |    `false`    |         *none*         |
+| `--quiet` (`-q`)            | Suppress non-error output      | bool   |    `false`    |         *none*         |
+| `--debug`                   | Enable debug output            | bool   |    `false`    |         *none*         |
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token    | string |               | `OPENSTATUS_API_TOKEN` |
+| `--profile="…"` (`-p`)      | Named workspace profile to use | string |               |  `OPENSTATUS_PROFILE`  |
+
+### `status` command (aliases: `st`)
+
+Show workspace health overview.
+
+> openstatus status [--watch] [--interval 15s]
+
+Display a live overview of your OpenStatus workspace: monitors needing attention, active incidents, open status reports, upcoming or active maintenances, and private location health.
+
+Usage:
+
+```bash
+$ openstatus [GLOBAL FLAGS] status [COMMAND FLAGS] [ARGUMENTS...]
+```
+
+The following flags are supported:
+
+| Name                        | Description                                     | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                     | string |               |        *none*         |
+| `--watch` (`-w`)            | Refresh workspace status continuously           | bool   |    `false`    |        *none*         |
+| `--interval="…"`            | Polling interval for --watch (e.g. 5s, 15s, 1m) | string |    `"15s"`    |        *none*         |
 
 ### `monitors` command (aliases: `m`)
 
@@ -46,14 +70,14 @@ $ openstatus [GLOBAL FLAGS] monitors delete [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                     | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               | `OPENSTATUS_API_TOKEN` |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |         *none*         |
+| Name                        | Description                     | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |        *none*         |
 
 ### `monitors info` subcommand
 
-Get a monitor information.
+Get monitor details, live status, and metrics.
 
 > openstatus monitors info <MonitorID>
 >   openstatus monitors info 12345
@@ -70,11 +94,14 @@ $ openstatus [GLOBAL FLAGS] monitors info [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                  | Type   | Default value |  Environment variables |
-|-----------------------------|----------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                  | string |               | `OPENSTATUS_API_TOKEN` |
-| `--time-range="…"`          | Time range for summary metrics (1d, 7d, 14d) | string |    `"1d"`     |         *none*         |
-| `--show-ping-url`           | Reveal the ping URL of a heartbeat monitor   | bool   |    `false`    |         *none*         |
+| Name                        | Description                                     | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                     | string |               |        *none*         |
+| `--time-range="…"`          | Time range for summary metrics (1d, 7d, 14d)    | string |    `"1d"`     |        *none*         |
+| `--show-ping-url`           | Reveal the ping URL of a heartbeat monitor      | bool   |    `false`    |        *none*         |
+| `--web`                     | Open the monitor in the OpenStatus dashboard    | bool   |    `false`    |        *none*         |
+| `--watch` (`-w`)            | Refresh monitor status continuously             | bool   |    `false`    |        *none*         |
+| `--interval="…"`            | Polling interval for --watch (e.g. 5s, 10s, 1m) | string |    `"10s"`    |        *none*         |
 
 ### `monitors list` subcommand
 
@@ -82,6 +109,7 @@ List all monitors.
 
 > openstatus monitors list
 >   openstatus monitors list --all
+>   openstatus monitors list --kind http,tcp --search api
 
 List all monitors. The list shows all your monitors attached to your workspace. It displays the ID, name, URL, and kind of each monitor.
 
@@ -93,10 +121,12 @@ $ openstatus [GLOBAL FLAGS] monitors list [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                               | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------|--------|:-------------:|:----------------------:|
-| `--all`                     | List all monitors including inactive ones | bool   |    `false`    |         *none*         |
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token               | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                                                                                   | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--all`                     | List all monitors including inactive ones                                                     | bool   |    `false`    |        *none*         |
+| `--kind="…"`                | Filter by monitor kind: http, tcp, dns, icmp, grpc, heartbeat (repeatable or comma-separated) | string |               |        *none*         |
+| `--search="…"` (`-s`)       | Filter monitors by name, URL, or ID                                                           | string |               |        *none*         |
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                                                   | string |               |        *none*         |
 
 ### `monitors logs` subcommand
 
@@ -118,13 +148,15 @@ $ openstatus [GLOBAL FLAGS] monitors logs [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                              | Type   | Default value |  Environment variables |
-|-----------------------------|------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token              | string |               | `OPENSTATUS_API_TOKEN` |
-| `--limit="…"`               | Maximum number of logs to return (1-100) | int    |      `0`      |         *none*         |
-| `--offset="…"`              | Number of logs to skip for pagination    | int    |      `0`      |         *none*         |
-| `--from="…"`                | Start of time window (RFC 3339 format)   | string |               |         *none*         |
-| `--to="…"`                  | End of time window (RFC 3339 format)     | string |               |         *none*         |
+| Name                        | Description                                              | Type   | Default value | Environment variables |
+|-----------------------------|----------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                              | string |               |        *none*         |
+| `--limit="…"`               | Maximum number of logs to return (1-100)                 | int    |      `0`      |        *none*         |
+| `--offset="…"`              | Number of logs to skip for pagination                    | int    |      `0`      |        *none*         |
+| `--from="…"`                | Start of time window (RFC 3339 or relative, e.g. 1h, 7d) | string |               |        *none*         |
+| `--to="…"`                  | End of time window (RFC 3339 or relative, e.g. now, 10m) | string |               |        *none*         |
+| `--follow` (`-f`)           | Stream new response logs continuously                    | bool   |    `false`    |        *none*         |
+| `--interval="…"`            | Polling interval for --follow (e.g. 5s, 10s)             | string |    `"5s"`     |        *none*         |
 
 ### `monitors log-info` subcommand
 
@@ -143,9 +175,9 @@ $ openstatus [GLOBAL FLAGS] monitors log-info [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `monitors pings` subcommand
 
@@ -167,14 +199,14 @@ $ openstatus [GLOBAL FLAGS] monitors pings [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                | Type   | Default value |  Environment variables |
-|-----------------------------|------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                | string |               | `OPENSTATUS_API_TOKEN` |
-| `--limit="…"`               | Maximum number of pings to return (1-100)                  | int    |      `0`      |         *none*         |
-| `--from="…"`                | Start of time window (RFC 3339 format)                     | string |               |         *none*         |
-| `--to="…"`                  | End of time window (RFC 3339 format)                       | string |               |         *none*         |
-| `--kind="…"`                | Only show pings of this kind: success or fail (repeatable) | string |               |         *none*         |
-| `--cursor="…"`              | Cursor from a previous page                                | string |               |         *none*         |
+| Name                        | Description                                                | Type   | Default value | Environment variables |
+|-----------------------------|------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                | string |               |        *none*         |
+| `--limit="…"`               | Maximum number of pings to return (1-100)                  | int    |      `0`      |        *none*         |
+| `--from="…"`                | Start of time window (RFC 3339 or relative, e.g. 1h, 7d)   | string |               |        *none*         |
+| `--to="…"`                  | End of time window (RFC 3339 or relative, e.g. now, 10m)   | string |               |        *none*         |
+| `--kind="…"`                | Only show pings of this kind: success or fail (repeatable) | string |               |        *none*         |
+| `--cursor="…"`              | Cursor from a previous page                                | string |               |        *none*         |
 
 ### `monitors trigger` subcommand
 
@@ -193,9 +225,9 @@ $ openstatus [GLOBAL FLAGS] monitors trigger [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `monitors regenerate-token` subcommand
 
@@ -216,10 +248,10 @@ $ openstatus [GLOBAL FLAGS] monitors regenerate-token [COMMAND FLAGS] [ARGUMENTS
 
 The following flags are supported:
 
-| Name                        | Description                     | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               | `OPENSTATUS_API_TOKEN` |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |         *none*         |
+| Name                        | Description                     | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |        *none*         |
 
 ### `check` command (aliases: `c`)
 
@@ -227,12 +259,13 @@ Run an HTTP check against a URL from 28 global regions.
 
 > openstatus check <URL>
 >   openstatus check https://openstat.us
+>   openstatus check openstat.us --sort latency
+>   openstatus check https://openstat.us --region fra,iad --timing
 >   openstatus check https://openstat.us -X POST -H 'Authorization: Bearer …' -d '{"ping":true}'
 >   openstatus check https://openstat.us -d @payload.json
->   openstatus check https://openstat.us --timing
 >   openstatus check https://openstat.us --json | jq '.summary'
 
-Run a one-shot HTTP check against a URL from 28 global regions.  The check is executed by the public OpenStatus speed checker. No API token is required. Results stream to the terminal as they arrive from each region.  Output is sorted in the order regions report back (roughly fastest first). Pass --timing to see DNS/Connection/TLS/TTFB/Transfer phase breakdowns. Pass --json for a machine-readable single object including all phase data.  Rate limit: 3 requests per 60 seconds.
+Run a one-shot HTTP check against a URL from 28 global regions.  The check is executed by the public OpenStatus speed checker. No API token is required. Bare hostnames default to https://.  By default, results stream to the terminal as regions report back (--sort arrival). Pass --sort latency|region|status to sort results, --region to filter regions, --timing to see DNS/Connection/TLS/TTFB/Transfer breakdowns, or --json for machine-readable output.  Rate limit: 3 requests per 60 seconds.
 
 Usage:
 
@@ -242,12 +275,15 @@ $ openstatus [GLOBAL FLAGS] check [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                  | Description                                              | Type   | Default value | Environment variables |
-|-----------------------|----------------------------------------------------------|--------|:-------------:|:---------------------:|
-| `--method="…"` (`-X`) | HTTP method                                              | string |    `"GET"`    |        *none*         |
-| `--header="…"` (`-H`) | Header in "Key: Value" form (repeatable)                 | string |               |        *none*         |
-| `--body="…"` (`-d`)   | Request body. Use @filename to read a file, @- for stdin | string |               |        *none*         |
-| `--timing`            | Show DNS/Connection/TLS/TTFB/Transfer phases             | bool   |    `false`    |        *none*         |
+| Name                  | Description                                                                          | Type   | Default value | Environment variables |
+|-----------------------|--------------------------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--method="…"` (`-X`) | HTTP method                                                                          | string |    `"GET"`    |        *none*         |
+| `--header="…"` (`-H`) | Header in "Key: Value" form (repeatable)                                             | string |               |        *none*         |
+| `--body="…"` (`-d`)   | Request body. Use @filename to read a file, @- for stdin                             | string |               |        *none*         |
+| `--timing`            | Show DNS/Connection/TLS/TTFB/Transfer phases                                         | bool   |    `false`    |        *none*         |
+| `--sort="…"`          | Sort results by: arrival, latency, region, or status                                 | string |  `"arrival"`  |        *none*         |
+| `--region="…"`        | Filter output to specific region codes, e.g. fra,iad (repeatable or comma-separated) | string |               |        *none*         |
+| `--open`              | Open the shareable check report in your browser                                      | bool   |    `false`    |        *none*         |
 
 ### `run` command (aliases: `r`)
 
@@ -266,10 +302,10 @@ $ openstatus [GLOBAL FLAGS] run [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   |       Default value        |  Environment variables |
-|-----------------------------|-----------------------------|--------|:--------------------------:|:----------------------:|
-| `--config="…"`              | The configuration file      | string | `"config.openstatus.yaml"` |         *none*         |
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |                            | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   |       Default value        | Environment variables |
+|-----------------------------|-----------------------------|--------|:--------------------------:|:---------------------:|
+| `--config="…"`              | The configuration file      | string | `"config.openstatus.yaml"` |        *none*         |
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |                            |        *none*         |
 
 ### `private-locations` command (aliases: `pl`)
 
@@ -301,10 +337,10 @@ $ openstatus [GLOBAL FLAGS] private-locations list [COMMAND FLAGS] [ARGUMENTS...
 
 The following flags are supported:
 
-| Name                        | Description                                                             | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                             | string |               | `OPENSTATUS_API_TOKEN` |
-| `--limit="…"`               | Maximum number of private locations to return (1-100; all when omitted) | int    |      `0`      |         *none*         |
+| Name                        | Description                                                             | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                             | string |               |        *none*         |
+| `--limit="…"`               | Maximum number of private locations to return (1-100; all when omitted) | int    |      `0`      |        *none*         |
 
 ### `private-locations info` subcommand
 
@@ -324,10 +360,10 @@ $ openstatus [GLOBAL FLAGS] private-locations info [COMMAND FLAGS] [ARGUMENTS...
 
 The following flags are supported:
 
-| Name                        | Description                                  | Type   | Default value |  Environment variables |
-|-----------------------------|----------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                  | string |               | `OPENSTATUS_API_TOKEN` |
-| `--show-token`              | Reveal the agent token instead of masking it | bool   |    `false`    |         *none*         |
+| Name                        | Description                                  | Type   | Default value | Environment variables |
+|-----------------------------|----------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                  | string |               |        *none*         |
+| `--show-token`              | Reveal the agent token instead of masking it | bool   |    `false`    |        *none*         |
 
 ### `private-locations create` subcommand
 
@@ -347,12 +383,12 @@ $ openstatus [GLOBAL FLAGS] private-locations create [COMMAND FLAGS] [ARGUMENTS.
 
 The following flags are supported:
 
-| Name                        | Description                                           | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                           | string |               | `OPENSTATUS_API_TOKEN` |
-| `--name="…"`                | Name of the private location                          | string |               |         *none*         |
-| `--monitor-ids="…"`         | Monitor IDs to attach, comma-separated or repeated    | string |               |         *none*         |
-| `--metadata="…"`            | Key/value label, repeatable: --metadata <key>=<value> | string |               |         *none*         |
+| Name                        | Description                                           | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                           | string |               |        *none*         |
+| `--name="…"`                | Name of the private location                          | string |               |        *none*         |
+| `--monitor-ids="…"`         | Monitor IDs to attach, comma-separated or repeated    | string |               |        *none*         |
+| `--metadata="…"`            | Key/value label, repeatable: --metadata <key>=<value> | string |               |        *none*         |
 
 ### `incident` command (aliases: `inc`, `incidents`)
 
@@ -382,14 +418,14 @@ $ openstatus [GLOBAL FLAGS] incident list [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                             | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                             | string |               | `OPENSTATUS_API_TOKEN` |
-| `--status="…"`              | Filter by status, comma-separated (open, mitigated, resolved, canceled) | string |               |         *none*         |
-| `--active`                  | Only incidents that are not closed                                      | bool   |    `false`    |         *none*         |
-| `--closed`                  | Only closed incidents                                                   | bool   |    `false`    |         *none*         |
-| `--limit="…"`               | Maximum number of incidents to return (1-100, defaults to 50)           | int    |      `0`      |         *none*         |
-| `--offset="…"`              | Number of incidents to skip                                             | int    |      `0`      |         *none*         |
+| Name                        | Description                                                             | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                             | string |               |        *none*         |
+| `--status="…"`              | Filter by status, comma-separated (open, mitigated, resolved, canceled) | string |               |        *none*         |
+| `--active`                  | Only incidents that are not closed                                      | bool   |    `false`    |        *none*         |
+| `--closed`                  | Only closed incidents                                                   | bool   |    `false`    |        *none*         |
+| `--limit="…"`               | Maximum number of incidents to return (1-100, defaults to 50)           | int    |      `0`      |        *none*         |
+| `--offset="…"`              | Number of incidents to skip                                             | int    |      `0`      |        *none*         |
 
 ### `incident info` subcommand
 
@@ -406,9 +442,10 @@ $ openstatus [GLOBAL FLAGS] incident info [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                                   | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               |        *none*         |
+| `--web`                     | Open the incident in the OpenStatus dashboard | bool   |    `false`    |        *none*         |
 
 ### `incident declare` subcommand (aliases: `create`)
 
@@ -428,16 +465,16 @@ $ openstatus [GLOBAL FLAGS] incident declare [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                            | Type   | Default value |  Environment variables |
-|-----------------------------|--------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                            | string |               | `OPENSTATUS_API_TOKEN` |
-| `--title="…"`               | Title of the incident (1-256 characters)               | string |               |         *none*         |
-| `--severity="…"`            | Severity of the incident (critical, major, minor)      | string |               |         *none*         |
-| `--summary="…"`             | Short human summary                                    | string |               |         *none*         |
-| `--commander="…"`           | Email of the workspace member leading the response     | string |               |         *none*         |
-| `--started-at="…"`          | When the impact began (RFC 3339, defaults to now)      | string |               |         *none*         |
-| `--status-report-id="…"`    | ID of an existing status report to link                | string |               |         *none*         |
-| `--slack`                   | Open a dedicated Slack channel when Slack is connected | bool   |    `false`    |         *none*         |
+| Name                        | Description                                                     | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                     | string |               |        *none*         |
+| `--title="…"`               | Title of the incident (1-256 characters)                        | string |               |        *none*         |
+| `--severity="…"`            | Severity of the incident (critical, major, minor)               | string |               |        *none*         |
+| `--summary="…"`             | Short human summary                                             | string |               |        *none*         |
+| `--commander="…"`           | Email of the workspace member leading the response              | string |               |        *none*         |
+| `--started-at="…"`          | When the impact began (RFC 3339 or relative, e.g. 30m, 2h, now) | string |               |        *none*         |
+| `--status-report-id="…"`    | ID of an existing status report to link                         | string |               |        *none*         |
+| `--slack`                   | Open a dedicated Slack channel when Slack is connected          | bool   |    `false`    |        *none*         |
 
 ### `incident update` subcommand
 
@@ -456,16 +493,16 @@ $ openstatus [GLOBAL FLAGS] incident update [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                           | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token           | string |               | `OPENSTATUS_API_TOKEN` |
-| `--title="…"`               | New title (1-256 characters)          | string |               |         *none*         |
-| `--severity="…"`            | New severity (critical, major, minor) | string |               |         *none*         |
-| `--summary="…"`             | New summary                           | string |               |         *none*         |
-| `--clear-summary`           | Remove the summary                    | bool   |    `false`    |         *none*         |
-| `--commander="…"`           | Email of the new commander            | string |               |         *none*         |
-| `--clear-commander`         | Unassign the commander                | bool   |    `false`    |         *none*         |
-| `--started-at="…"`          | New start of impact (RFC 3339)        | string |               |         *none*         |
+| Name                        | Description                                                   | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                   | string |               |        *none*         |
+| `--title="…"`               | New title (1-256 characters)                                  | string |               |        *none*         |
+| `--severity="…"`            | New severity (critical, major, minor)                         | string |               |        *none*         |
+| `--summary="…"`             | New summary                                                   | string |               |        *none*         |
+| `--clear-summary`           | Remove the summary                                            | bool   |    `false`    |        *none*         |
+| `--commander="…"`           | Email of the new commander                                    | string |               |        *none*         |
+| `--clear-commander`         | Unassign the commander                                        | bool   |    `false`    |        *none*         |
+| `--started-at="…"`          | New start of impact (RFC 3339 or relative, e.g. 30m, 2h, now) | string |               |        *none*         |
 
 ### `incident set-status` subcommand
 
@@ -484,12 +521,12 @@ $ openstatus [GLOBAL FLAGS] incident set-status [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                         | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                         | string |               | `OPENSTATUS_API_TOKEN` |
-| `--status="…"`              | Target status (open, mitigated, resolved, canceled) | string |               |         *none*         |
-| `--note="…"`                | Note recorded on the timeline with the change       | string |               |         *none*         |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt                     | bool   |    `false`    |         *none*         |
+| Name                        | Description                                         | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                         | string |               |        *none*         |
+| `--status="…"`              | Target status (open, mitigated, resolved, canceled) | string |               |        *none*         |
+| `--note="…"`                | Note recorded on the timeline with the change       | string |               |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt                     | bool   |    `false`    |        *none*         |
 
 ### `incident mitigate` subcommand
 
@@ -506,10 +543,10 @@ $ openstatus [GLOBAL FLAGS] incident mitigate [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                   | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               | `OPENSTATUS_API_TOKEN` |
-| `--note="…"`                | Note recorded on the timeline with the change | string |               |         *none*         |
+| Name                        | Description                                   | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               |        *none*         |
+| `--note="…"`                | Note recorded on the timeline with the change | string |               |        *none*         |
 
 ### `incident resolve` subcommand
 
@@ -526,10 +563,10 @@ $ openstatus [GLOBAL FLAGS] incident resolve [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                   | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               | `OPENSTATUS_API_TOKEN` |
-| `--note="…"`                | Note recorded on the timeline with the change | string |               |         *none*         |
+| Name                        | Description                                   | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               |        *none*         |
+| `--note="…"`                | Note recorded on the timeline with the change | string |               |        *none*         |
 
 ### `incident reopen` subcommand
 
@@ -546,10 +583,10 @@ $ openstatus [GLOBAL FLAGS] incident reopen [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                   | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               | `OPENSTATUS_API_TOKEN` |
-| `--note="…"`                | Note recorded on the timeline with the change | string |               |         *none*         |
+| Name                        | Description                                   | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               |        *none*         |
+| `--note="…"`                | Note recorded on the timeline with the change | string |               |        *none*         |
 
 ### `incident cancel` subcommand
 
@@ -566,11 +603,11 @@ $ openstatus [GLOBAL FLAGS] incident cancel [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                   | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               | `OPENSTATUS_API_TOKEN` |
-| `--note="…"`                | Note recorded on the timeline with the change | string |               |         *none*         |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt               | bool   |    `false`    |         *none*         |
+| Name                        | Description                                   | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                   | string |               |        *none*         |
+| `--note="…"`                | Note recorded on the timeline with the change | string |               |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt               | bool   |    `false`    |        *none*         |
 
 ### `incident note` subcommand
 
@@ -587,10 +624,10 @@ $ openstatus [GLOBAL FLAGS] incident note [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                          | Type   | Default value |  Environment variables |
-|-----------------------------|----------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                          | string |               | `OPENSTATUS_API_TOKEN` |
-| `--message="…"` (`-m`)      | Note text in markdown (1-10000 characters); use - to read from stdin | string |               |         *none*         |
+| Name                        | Description                                                          | Type   | Default value | Environment variables |
+|-----------------------------|----------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                          | string |               |        *none*         |
+| `--message="…"` (`-m`)      | Note text in markdown (1-10000 characters); use - to read from stdin | string |               |        *none*         |
 
 ### `incident link-report` subcommand
 
@@ -607,9 +644,9 @@ $ openstatus [GLOBAL FLAGS] incident link-report [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `incident unlink-report` subcommand
 
@@ -626,9 +663,9 @@ $ openstatus [GLOBAL FLAGS] incident unlink-report [COMMAND FLAGS] [ARGUMENTS...
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `incident close` subcommand
 
@@ -647,11 +684,11 @@ $ openstatus [GLOBAL FLAGS] incident close [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                          | Type   | Default value |  Environment variables |
-|-----------------------------|--------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token          | string |               | `OPENSTATUS_API_TOKEN` |
-| `--skip-postmortem`         | Close without an approved postmortem | bool   |    `false`    |         *none*         |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt      | bool   |    `false`    |         *none*         |
+| Name                        | Description                          | Type   | Default value | Environment variables |
+|-----------------------------|--------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token          | string |               |        *none*         |
+| `--skip-postmortem`         | Close without an approved postmortem | bool   |    `false`    |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt      | bool   |    `false`    |        *none*         |
 
 ### `incident delete` subcommand
 
@@ -670,10 +707,10 @@ $ openstatus [GLOBAL FLAGS] incident delete [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                     | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               | `OPENSTATUS_API_TOKEN` |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |         *none*         |
+| Name                        | Description                     | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |        *none*         |
 
 ### `incident postmortem` subcommand (aliases: `pm`)
 
@@ -702,9 +739,9 @@ $ openstatus [GLOBAL FLAGS] incident postmortem show [COMMAND FLAGS] [ARGUMENTS.
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `incident postmortem edit` subcommand
 
@@ -724,11 +761,11 @@ $ openstatus [GLOBAL FLAGS] incident postmortem edit [COMMAND FLAGS] [ARGUMENTS.
 
 The following flags are supported:
 
-| Name                        | Description                                       | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                       | string |               | `OPENSTATUS_API_TOKEN` |
-| `--file="…"`                | Markdown file to upload; use - to read from stdin | string |               |         *none*         |
-| `--content="…"`             | Markdown body passed inline                       | string |               |         *none*         |
+| Name                        | Description                                       | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                       | string |               |        *none*         |
+| `--file="…"`                | Markdown file to upload; use - to read from stdin | string |               |        *none*         |
+| `--content="…"`             | Markdown body passed inline                       | string |               |        *none*         |
 
 ### `incident postmortem approve` subcommand
 
@@ -745,11 +782,11 @@ $ openstatus [GLOBAL FLAGS] incident postmortem approve [COMMAND FLAGS] [ARGUMEN
 
 The following flags are supported:
 
-| Name                        | Description                     | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               | `OPENSTATUS_API_TOKEN` |
-| `--close`                   | Also close the incident         | bool   |    `false`    |         *none*         |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |         *none*         |
+| Name                        | Description                     | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               |        *none*         |
+| `--close`                   | Also close the incident         | bool   |    `false`    |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |        *none*         |
 
 ### `notification` command (aliases: `n`)
 
@@ -776,10 +813,10 @@ $ openstatus [GLOBAL FLAGS] notification list [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                         | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                         | string |               | `OPENSTATUS_API_TOKEN` |
-| `--limit="…"`               | Maximum number of notifications to return (1-100; all when omitted) | int    |      `0`      |         *none*         |
+| Name                        | Description                                                         | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                         | string |               |        *none*         |
+| `--limit="…"`               | Maximum number of notifications to return (1-100; all when omitted) | int    |      `0`      |        *none*         |
 
 ### `notification info` subcommand
 
@@ -796,9 +833,9 @@ $ openstatus [GLOBAL FLAGS] notification info [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `status-page` command (aliases: `sp`)
 
@@ -825,10 +862,10 @@ $ openstatus [GLOBAL FLAGS] status-page list [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                 | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                 | string |               | `OPENSTATUS_API_TOKEN` |
-| `--limit="…"`               | Maximum number of pages to return (1-100; all when omitted) | int    |      `0`      |         *none*         |
+| Name                        | Description                                                 | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                 | string |               |        *none*         |
+| `--limit="…"`               | Maximum number of pages to return (1-100; all when omitted) | int    |      `0`      |        *none*         |
 
 ### `status-page info` subcommand
 
@@ -845,9 +882,10 @@ $ openstatus [GLOBAL FLAGS] status-page info [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                          | Type   | Default value | Environment variables |
+|-----------------------------|--------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token          | string |               |        *none*         |
+| `--web`                     | Open the status page in your browser | bool   |    `false`    |        *none*         |
 
 ### `status-report` command (aliases: `sr`)
 
@@ -874,11 +912,11 @@ $ openstatus [GLOBAL FLAGS] status-report list [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                        | Type   | Default value |  Environment variables |
-|-----------------------------|--------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                        | string |               | `OPENSTATUS_API_TOKEN` |
-| `--status="…"`              | Filter by status (investigating, identified, monitoring, resolved) | string |               |         *none*         |
-| `--limit="…"`               | Maximum number of reports to return (1-100; all when omitted)      | int    |      `0`      |         *none*         |
+| Name                        | Description                                                        | Type   | Default value | Environment variables |
+|-----------------------------|--------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                        | string |               |        *none*         |
+| `--status="…"`              | Filter by status (investigating, identified, monitoring, resolved) | string |               |        *none*         |
+| `--limit="…"`               | Maximum number of reports to return (1-100; all when omitted)      | int    |      `0`      |        *none*         |
 
 ### `status-report info` subcommand
 
@@ -895,9 +933,10 @@ $ openstatus [GLOBAL FLAGS] status-report info [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                                        | Type   | Default value | Environment variables |
+|-----------------------------|----------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                        | string |               |        *none*         |
+| `--web`                     | Open the status report in the OpenStatus dashboard | bool   |    `false`    |        *none*         |
 
 ### `status-report create` subcommand
 
@@ -913,18 +952,18 @@ $ openstatus [GLOBAL FLAGS] status-report create [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                                                                                                                             | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                                                                                                                             | string |               | `OPENSTATUS_API_TOKEN` |
-| `--title="…"`               | Title of the status report                                                                                                                                              | string |               |         *none*         |
-| `--status="…"`              | Initial status (investigating, identified, monitoring, resolved)                                                                                                        | string |               |         *none*         |
-| `--message="…"`             | Initial message describing the incident                                                                                                                                 | string |               |         *none*         |
-| `--page-id="…"`             | Status page ID to associate with this report                                                                                                                            | string |               |         *none*         |
-| `--component-ids="…"`       | Comma-separated page component IDs (legacy; mutually exclusive with --impact)                                                                                           | string |               |         *none*         |
-| `--impact="…"`              | Per-component impact, repeatable: --impact <component_id>=<level> (level: operational, degraded, partial_outage, major_outage). Mutually exclusive with --component-ids | string |               |         *none*         |
-| `--notify`                  | Notify subscribers about this status report                                                                                                                             | bool   |    `false`    |         *none*         |
-| `--date="…"`                | Date when the event occurred (RFC 3339 format, defaults to now)                                                                                                         | string |               |         *none*         |
-| `--incident-id="…"`         | ID of an incident to link the report to                                                                                                                                 | string |               |         *none*         |
+| Name                        | Description                                                                                                                                                             | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                                                                                                                             | string |               |        *none*         |
+| `--title="…"`               | Title of the status report                                                                                                                                              | string |               |        *none*         |
+| `--status="…"`              | Initial status (investigating, identified, monitoring, resolved)                                                                                                        | string |               |        *none*         |
+| `--message="…"`             | Initial message describing the incident                                                                                                                                 | string |               |        *none*         |
+| `--page-id="…"`             | Status page ID to associate with this report                                                                                                                            | string |               |        *none*         |
+| `--component-ids="…"`       | Comma-separated page component IDs (legacy; mutually exclusive with --impact)                                                                                           | string |               |        *none*         |
+| `--impact="…"`              | Per-component impact, repeatable: --impact <component_id>=<level> (level: operational, degraded, partial_outage, major_outage). Mutually exclusive with --component-ids | string |               |        *none*         |
+| `--notify`                  | Notify subscribers about this status report                                                                                                                             | bool   |    `false`    |        *none*         |
+| `--date="…"`                | Date when the event occurred (RFC 3339 format, defaults to now)                                                                                                         | string |               |        *none*         |
+| `--incident-id="…"`         | ID of an incident to link the report to                                                                                                                                 | string |               |        *none*         |
 
 ### `status-report update` subcommand
 
@@ -940,11 +979,11 @@ $ openstatus [GLOBAL FLAGS] status-report update [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                 | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                 | string |               | `OPENSTATUS_API_TOKEN` |
-| `--title="…"`               | New title for the report                                    | string |               |         *none*         |
-| `--component-ids="…"`       | Comma-separated page component IDs (replaces existing list) | string |               |         *none*         |
+| Name                        | Description                                                 | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                 | string |               |        *none*         |
+| `--title="…"`               | New title for the report                                    | string |               |        *none*         |
+| `--component-ids="…"`       | Comma-separated page component IDs (replaces existing list) | string |               |        *none*         |
 
 ### `status-report delete` subcommand
 
@@ -961,10 +1000,10 @@ $ openstatus [GLOBAL FLAGS] status-report delete [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                     | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               | `OPENSTATUS_API_TOKEN` |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |         *none*         |
+| Name                        | Description                     | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |        *none*         |
 
 ### `status-report add-update` subcommand
 
@@ -980,14 +1019,14 @@ $ openstatus [GLOBAL FLAGS] status-report add-update [COMMAND FLAGS] [ARGUMENTS.
 
 The following flags are supported:
 
-| Name                        | Description                                                                                                                                                          | Type   | Default value |  Environment variables |
-|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                                                                                                                          | string |               | `OPENSTATUS_API_TOKEN` |
-| `--status="…"`              | New status (investigating, identified, monitoring, resolved)                                                                                                         | string |               |         *none*         |
-| `--message="…"`             | Message describing what changed                                                                                                                                      | string |               |         *none*         |
-| `--date="…"`                | Date for the update (RFC 3339 format, defaults to now)                                                                                                               | string |               |         *none*         |
-| `--impact="…"`              | Per-component impact, repeatable: --impact <component_id>=<level> (level: operational, degraded, partial_outage, major_outage). Can also add new affected components | string |               |         *none*         |
-| `--notify`                  | Notify subscribers about this update                                                                                                                                 | bool   |    `false`    |         *none*         |
+| Name                        | Description                                                                                                                                                          | Type   | Default value | Environment variables |
+|-----------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                                                                                                                          | string |               |        *none*         |
+| `--status="…"`              | New status (investigating, identified, monitoring, resolved)                                                                                                         | string |               |        *none*         |
+| `--message="…"`             | Message describing what changed                                                                                                                                      | string |               |        *none*         |
+| `--date="…"`                | Date for the update (RFC 3339 format, defaults to now)                                                                                                               | string |               |        *none*         |
+| `--impact="…"`              | Per-component impact, repeatable: --impact <component_id>=<level> (level: operational, degraded, partial_outage, major_outage). Can also add new affected components | string |               |        *none*         |
+| `--notify`                  | Notify subscribers about this update                                                                                                                                 | bool   |    `false`    |        *none*         |
 
 ### `maintenance` command (aliases: `mt`)
 
@@ -1014,11 +1053,11 @@ $ openstatus [GLOBAL FLAGS] maintenance list [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                        | Type   | Default value |  Environment variables |
-|-----------------------------|--------------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                        | string |               | `OPENSTATUS_API_TOKEN` |
-| `--page-id="…"`             | Filter by status page ID                                           | string |               |         *none*         |
-| `--limit="…"`               | Maximum number of maintenances to return (1-100; all when omitted) | int    |      `0`      |         *none*         |
+| Name                        | Description                                                        | Type   | Default value | Environment variables |
+|-----------------------------|--------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                        | string |               |        *none*         |
+| `--page-id="…"`             | Filter by status page ID                                           | string |               |        *none*         |
+| `--limit="…"`               | Maximum number of maintenances to return (1-100; all when omitted) | int    |      `0`      |        *none*         |
 
 ### `maintenance info` subcommand
 
@@ -1035,9 +1074,9 @@ $ openstatus [GLOBAL FLAGS] maintenance info [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `maintenance create` subcommand
 
@@ -1053,16 +1092,17 @@ $ openstatus [GLOBAL FLAGS] maintenance create [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                            | Type   | Default value |  Environment variables |
-|-----------------------------|--------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                            | string |               | `OPENSTATUS_API_TOKEN` |
-| `--title="…"`               | Title of the maintenance                               | string |               |         *none*         |
-| `--message="…"`             | Message describing the maintenance                     | string |               |         *none*         |
-| `--from="…"`                | Start time of the maintenance window (RFC 3339 format) | string |               |         *none*         |
-| `--to="…"`                  | End time of the maintenance window (RFC 3339 format)   | string |               |         *none*         |
-| `--page-id="…"`             | Status page ID to associate with this maintenance      | string |               |         *none*         |
-| `--component-ids="…"`       | Comma-separated page component IDs                     | string |               |         *none*         |
-| `--notify`                  | Notify subscribers about this maintenance              | bool   |    `false`    |         *none*         |
+| Name                        | Description                                                                   | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                                   | string |               |        *none*         |
+| `--title="…"`               | Title of the maintenance                                                      | string |               |        *none*         |
+| `--message="…"`             | Message describing the maintenance                                            | string |               |        *none*         |
+| `--from="…"`                | Start time (RFC 3339 or relative, e.g. now, +1h)                              | string |               |        *none*         |
+| `--to="…"`                  | End time (RFC 3339 or relative, e.g. +2h; mutually exclusive with --duration) | string |               |        *none*         |
+| `--duration="…"`            | Maintenance duration from --from, e.g. 90m, 2h (mutually exclusive with --to) | string |               |        *none*         |
+| `--page-id="…"`             | Status page ID to associate with this maintenance                             | string |               |        *none*         |
+| `--component-ids="…"`       | Comma-separated page component IDs                                            | string |               |        *none*         |
+| `--notify`                  | Notify subscribers about this maintenance                                     | bool   |    `false`    |        *none*         |
 
 ### `maintenance update` subcommand
 
@@ -1078,14 +1118,14 @@ $ openstatus [GLOBAL FLAGS] maintenance update [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                                                 | Type   | Default value |  Environment variables |
-|-----------------------------|-------------------------------------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                 | string |               | `OPENSTATUS_API_TOKEN` |
-| `--title="…"`               | New title for the maintenance                               | string |               |         *none*         |
-| `--message="…"`             | New message for the maintenance                             | string |               |         *none*         |
-| `--from="…"`                | New start time (RFC 3339 format)                            | string |               |         *none*         |
-| `--to="…"`                  | New end time (RFC 3339 format)                              | string |               |         *none*         |
-| `--component-ids="…"`       | Comma-separated page component IDs (replaces existing list) | string |               |         *none*         |
+| Name                        | Description                                                 | Type   | Default value | Environment variables |
+|-----------------------------|-------------------------------------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token                                 | string |               |        *none*         |
+| `--title="…"`               | New title for the maintenance                               | string |               |        *none*         |
+| `--message="…"`             | New message for the maintenance                             | string |               |        *none*         |
+| `--from="…"`                | New start time (RFC 3339 or relative, e.g. now, +1h)        | string |               |        *none*         |
+| `--to="…"`                  | New end time (RFC 3339 or relative, e.g. +2h)               | string |               |        *none*         |
+| `--component-ids="…"`       | Comma-separated page component IDs (replaces existing list) | string |               |        *none*         |
 
 ### `maintenance delete` subcommand
 
@@ -1102,10 +1142,10 @@ $ openstatus [GLOBAL FLAGS] maintenance delete [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                     | Type   | Default value |  Environment variables |
-|-----------------------------|---------------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               | `OPENSTATUS_API_TOKEN` |
-| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |         *none*         |
+| Name                        | Description                     | Type   | Default value | Environment variables |
+|-----------------------------|---------------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token     | string |               |        *none*         |
+| `--auto-accept` (`-y`)      | Automatically accept the prompt | bool   |    `false`    |        *none*         |
 
 ### `terraform` command (aliases: `tf`)
 
@@ -1131,11 +1171,11 @@ $ openstatus [GLOBAL FLAGS] terraform generate [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                              | Type   |        Default value        |  Environment variables |
-|-----------------------------|------------------------------------------|--------|:---------------------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token              | string |                             | `OPENSTATUS_API_TOKEN` |
-| `--output-dir="…"` (`-o`)   | Directory to write Terraform files into  | string | `"./openstatus-terraform/"` |         *none*         |
-| `--force` (`-f`)            | Overwrite existing files in --output-dir | bool   |           `false`           |         *none*         |
+| Name                        | Description                              | Type   |        Default value        | Environment variables |
+|-----------------------------|------------------------------------------|--------|:---------------------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token              | string |                             |        *none*         |
+| `--output-dir="…"` (`-o`)   | Directory to write Terraform files into  | string | `"./openstatus-terraform/"` |        *none*         |
+| `--force` (`-f`)            | Overwrite existing files in --output-dir | bool   |           `false`           |        *none*         |
 
 ### `whoami` command (aliases: `w`)
 
@@ -1143,7 +1183,7 @@ Get your workspace information.
 
 > openstatus whoami
 
-Get your current workspace information. Displays the workspace name, slug, and plan.
+Get your current workspace information. Displays the workspace name, slug, plan, profile, auth source, and API URL.
 
 Usage:
 
@@ -1153,9 +1193,9 @@ $ openstatus [GLOBAL FLAGS] whoami [COMMAND FLAGS] [ARGUMENTS...]
 
 The following flags are supported:
 
-| Name                        | Description                 | Type   | Default value |  Environment variables |
-|-----------------------------|-----------------------------|--------|:-------------:|:----------------------:|
-| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               | `OPENSTATUS_API_TOKEN` |
+| Name                        | Description                 | Type   | Default value | Environment variables |
+|-----------------------------|-----------------------------|--------|:-------------:|:---------------------:|
+| `--access-token="…"` (`-t`) | OpenStatus API Access Token | string |               |        *none*         |
 
 ### `login` command
 
@@ -1190,6 +1230,74 @@ Usage:
 $ openstatus [GLOBAL FLAGS] logout [ARGUMENTS...]
 ```
 
+### `profile` command (aliases: `profiles`, `ctx`)
+
+Manage workspace profiles.
+
+Switch between multiple OpenStatus workspaces (e.g. prod and staging) or pass --profile / -p <name> on any command.  Create a named profile with:   openstatus -p staging login.
+
+Usage:
+
+```bash
+$ openstatus [GLOBAL FLAGS] profile [ARGUMENTS...]
+```
+
+### `profile list` subcommand (aliases: `ls`)
+
+List configured workspace profiles.
+
+> openstatus profile list
+
+Usage:
+
+```bash
+$ openstatus [GLOBAL FLAGS] profile list [ARGUMENTS...]
+```
+
+### `profile use` subcommand
+
+Switch the active workspace profile.
+
+> openstatus profile use [<name>]
+
+Usage:
+
+```bash
+$ openstatus [GLOBAL FLAGS] profile use [ARGUMENTS...]
+```
+
+### `profile remove` subcommand (aliases: `rm`, `delete`)
+
+Remove a saved workspace profile.
+
+> openstatus profile remove <name> [-y]
+
+Usage:
+
+```bash
+$ openstatus [GLOBAL FLAGS] profile remove [COMMAND FLAGS] [ARGUMENTS...]
+```
+
+The following flags are supported:
+
+| Name           | Description              | Type | Default value | Environment variables |
+|----------------|--------------------------|------|:-------------:|:---------------------:|
+| `--yes` (`-y`) | Skip confirmation prompt | bool |    `false`    |        *none*         |
+
+### `open` command
+
+Open OpenStatus dashboard or docs in your browser.
+
+> openstatus open [dashboard|docs]
+
+Launch the OpenStatus web dashboard (for the active profile workspace, if known) or documentation in your default browser.
+
+Usage:
+
+```bash
+$ openstatus [GLOBAL FLAGS] open [ARGUMENTS...]
+```
+
 ### `version` command
 
 Print the CLI version.
@@ -1200,4 +1308,18 @@ Usage:
 
 ```bash
 $ openstatus [GLOBAL FLAGS] version [ARGUMENTS...]
+```
+
+### `completion` command
+
+Generate shell completion script.
+
+> openstatus completion <bash|zsh|fish|powershell>
+
+Output a shell completion script for bash, zsh, fish, or powershell.  Setup:    # Bash (~/.bashrc)   source <(openstatus completion bash)    # Zsh (~/.zshrc)   source <(openstatus completion zsh)    # Fish   openstatus completion fish > ~/.config/fish/completions/openstatus.fish    # PowerShell ($PROFILE)   openstatus completion powershell | Out-String | Invoke-Expression.
+
+Usage:
+
+```bash
+$ openstatus [GLOBAL FLAGS] completion [ARGUMENTS...]
 ```

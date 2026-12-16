@@ -4,21 +4,19 @@
 .TH "" "" "" ""
 .SH OpenStatus CLI
 .SS CLI interface \- openstatus
-OpenStatus CLI lets you manage your status pages and uptime monitors
-from the command line.
-Declare and run incidents, post public status updates, define monitors
-as code, and run on\-demand checks.
-Get started: openstatus login Log in with your browser openstatus
-incident declare Declare an incident openstatus incident list View
-incidents openstatus status\-report create Post a public status update
-openstatus status\-report list View status reports openstatus
-maintenance create Schedule a maintenance window openstatus maintenance
-list View maintenance windows openstatus monitors list List your
-monitors openstatus run Run synthetic tests openstatus pl list List your
-private locations https://docs.openstatus.dev |
+OpenStatus CLI brings the whole incident lifecycle to your terminal:
+Monitor Check your endpoints from 28 regions and manage monitors as code
+Respond Declare incidents, run them to resolution and write the
+postmortem Communicate Keep your users informed with status reports and
+maintenance windows Get started: openstatus login Log in with your
+browser openstatus check https://openstat.us Check a URL from every
+region openstatus monitors list List your monitors openstatus incident
+declare Declare an incident openstatus status\-report create Post a
+public status update https://docs.openstatus.dev |
 https://github.com/openstatusHQ/cli/issues/new.
 .PP
-Manage status pages, monitors, and incidents from the terminal.
+Monitor your services, respond to incidents, and keep your users
+informed.
 .PP
 Usage:
 .IP
@@ -30,7 +28,7 @@ Global flags:
 .PP
 .TS
 tab(@);
-lw(14.2n) lw(21.2n) lw(4.7n) cw(11.8n) cw(18.1n).
+lw(18.8n) lw(20.7n) lw(5.2n) cw(9.7n) cw(15.6n).
 T{
 Name
 T}@T{
@@ -87,28 +85,714 @@ T}@T{
 T}@T{
 \f[I]none\f[R]
 T}
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[CR]OPENSTATUS_API_TOKEN\f[R]
+T}
+T{
+\f[CR]\-\-profile=\(dq\&...\(dq\f[R] (\f[CR]\-p\f[R])
+T}@T{
+Named workspace profile to use
+T}@T{
+string
+T}@T{
+T}@T{
+\f[CR]OPENSTATUS_PROFILE\f[R]
+T}
+.TE
+.SS \f[CR]status\f[R] command (aliases: \f[CR]st\f[R])
+Show workspace health overview.
+.RS
+.PP
+openstatus status [\(enwatch] [\(eninterval 15s]
+.RE
+.PP
+Display a live overview of your OpenStatus workspace: monitors needing
+attention, active incidents, open status reports, upcoming or active
+maintenances, and private location health.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] status [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.4n) lw(27.7n) lw(4.5n) cw(8.5n) cw(13.0n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-watch\f[R] (\f[CR]\-w\f[R])
+T}@T{
+Refresh workspace status continuously
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-interval=\(dq\&...\(dq\f[R]
+T}@T{
+Polling interval for \(enwatch (e.g.\ 5s, 15s, 1m)
+T}@T{
+string
+T}@T{
+\f[CR]\(dq15s\(dq\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors\f[R] command (aliases: \f[CR]m\f[R])
+Manage your monitors.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors [ARGUMENTS...]
+.EE
+.SS \f[CR]monitors delete\f[R] subcommand
+Delete a monitor.
+.RS
+.PP
+openstatus monitors delete  openstatus monitors delete 12345 \-y
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors delete [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(18.8n) lw(21.4n) lw(5.2n) cw(9.7n) cw(14.9n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
+T}@T{
+Automatically accept the prompt
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors info\f[R] subcommand
+Get monitor details, live status, and metrics.
+.RS
+.PP
+openstatus monitors info  openstatus monitors info 12345 openstatus
+monitors info 12345 \(entime\-range 7d openstatus monitors info 12345
+\(enshow\-ping\-url
+.RE
+.PP
+Fetch the monitor information including configuration, live status per
+region, and summary metrics.
+The ping URL of a heartbeat monitor is hidden unless \(enshow\-ping\-url
+is passed.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors info [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.4n) lw(27.7n) lw(4.5n) cw(8.5n) cw(13.0n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-time\-range=\(dq\&...\(dq\f[R]
+T}@T{
+Time range for summary metrics (1d, 7d, 14d)
+T}@T{
+string
+T}@T{
+\f[CR]\(dq1d\(dq\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-show\-ping\-url\f[R]
+T}@T{
+Reveal the ping URL of a heartbeat monitor
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-web\f[R]
+T}@T{
+Open the monitor in the OpenStatus dashboard
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-watch\f[R] (\f[CR]\-w\f[R])
+T}@T{
+Refresh monitor status continuously
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-interval=\(dq\&...\(dq\f[R]
+T}@T{
+Polling interval for \(enwatch (e.g.\ 5s, 10s, 1m)
+T}@T{
+string
+T}@T{
+\f[CR]\(dq10s\(dq\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors list\f[R] subcommand
+List all monitors.
+.RS
+.PP
+openstatus monitors list openstatus monitors list \(enall openstatus
+monitors list \(enkind http,tcp \(ensearch api
+.RE
+.PP
+List all monitors.
+The list shows all your monitors attached to your workspace.
+It displays the ID, name, URL, and kind of each monitor.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors list [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(11.9n) lw(39.1n) lw(3.3n) cw(6.2n) cw(9.5n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-all\f[R]
+T}@T{
+List all monitors including inactive ones
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-kind=\(dq\&...\(dq\f[R]
+T}@T{
+Filter by monitor kind: http, tcp, dns, icmp, grpc, heartbeat
+(repeatable or comma\-separated)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-search=\(dq\&...\(dq\f[R] (\f[CR]\-s\f[R])
+T}@T{
+Filter monitors by name, URL, or ID
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors logs\f[R] subcommand
+List HTTP response logs for a monitor.
+.RS
+.PP
+openstatus monitors logs  openstatus monitors logs 12345 openstatus
+monitors logs 12345 \(enlimit 10 openstatus monitors logs 12345
+\(enlimit 5 \(enoffset 5 openstatus monitors logs 12345 \(enfrom
+2026\-05\-06T00:00:00Z \(ento 2026\-05\-07T00:00:00Z
+.RE
+.PP
+List HTTP response logs for a monitor from the 14\-day retention window.
+Supports pagination and time filtering.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors logs [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(15.3n) lw(30.5n) lw(4.2n) cw(7.9n) cw(12.1n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
+T}@T{
+Maximum number of logs to return (1\-100)
+T}@T{
+int
+T}@T{
+\f[CR]0\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-offset=\(dq\&...\(dq\f[R]
+T}@T{
+Number of logs to skip for pagination
+T}@T{
+int
+T}@T{
+\f[CR]0\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-from=\(dq\&...\(dq\f[R]
+T}@T{
+Start of time window (RFC 3339 or relative, e.g.\ 1h, 7d)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-to=\(dq\&...\(dq\f[R]
+T}@T{
+End of time window (RFC 3339 or relative, e.g.\ now, 10m)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-follow\f[R] (\f[CR]\-f\f[R])
+T}@T{
+Stream new response logs continuously
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-interval=\(dq\&...\(dq\f[R]
+T}@T{
+Polling interval for \(enfollow (e.g.\ 5s, 10s)
+T}@T{
+string
+T}@T{
+\f[CR]\(dq5s\(dq\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors log\-info\f[R] subcommand
+Get detailed HTTP response log for a monitor.
+.RS
+.PP
+openstatus monitors log\-info   openstatus monitors log\-info 12345
+abc\-def\-ghi
+.RE
+.PP
+Fetch a single HTTP response log with full details including timing
+phases, response headers, and assertion results.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors log\-info [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors pings\f[R] subcommand
+List the pings a heartbeat monitor received.
+.RS
+.PP
+openstatus monitors pings  openstatus monitors pings 12345 openstatus
+monitors pings 12345 \(enkind fail openstatus monitors pings 12345
+\(enfrom 2026\-11\-01T00:00:00Z \(ento 2026\-11\-02T00:00:00Z openstatus
+monitors pings 12345 \(enjson | jq `.pings[0].body'
+.RE
+.PP
+List the pings a heartbeat monitor received, newest first.
+Request headers and body are only included in \(enjson output.
+Requires a plan with response logs.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors pings [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(15.0n) lw(31.1n) lw(4.1n) cw(7.8n) cw(11.9n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
+T}@T{
+Maximum number of pings to return (1\-100)
+T}@T{
+int
+T}@T{
+\f[CR]0\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-from=\(dq\&...\(dq\f[R]
+T}@T{
+Start of time window (RFC 3339 or relative, e.g.\ 1h, 7d)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-to=\(dq\&...\(dq\f[R]
+T}@T{
+End of time window (RFC 3339 or relative, e.g.\ now, 10m)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-kind=\(dq\&...\(dq\f[R]
+T}@T{
+Only show pings of this kind: success or fail (repeatable)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-cursor=\(dq\&...\(dq\f[R]
+T}@T{
+Cursor from a previous page
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors trigger\f[R] subcommand
+Trigger a monitor execution.
+.RS
+.PP
+openstatus monitors trigger  openstatus monitors trigger 12345
+.RE
+.PP
+Trigger a monitor execution on demand.
+This command allows you to launch your tests on demand.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors trigger [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]monitors regenerate\-token\f[R] subcommand
+Replace the ping URL of a heartbeat monitor.
+.RS
+.PP
+openstatus monitors regenerate\-token  openstatus monitors
+regenerate\-token 12345 openstatus monitors regenerate\-token 12345 \-y
+openstatus monitors regenerate\-token 12345 \-y \-q | pbcopy
+.RE
+.PP
+Replace the ping URL of a heartbeat monitor, for example after it
+leaked.
+The current URL stops working immediately, so update your job with the
+new one.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] monitors regenerate\-token [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(18.8n) lw(21.4n) lw(5.2n) cw(9.7n) cw(14.9n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
+T}@T{
+Automatically accept the prompt
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
 .TE
 .SS \f[CR]check\f[R] command (aliases: \f[CR]c\f[R])
 Run an HTTP check against a URL from 28 global regions.
 .RS
 .PP
 openstatus check  openstatus check https://openstat.us openstatus check
-https://openstat.us \-X POST \-H `Authorization: Bearer \&...' \-d
-`{\(lqping\(rq:true}' openstatus check https://openstat.us \-d
-\(atpayload.json openstatus check https://openstat.us \(entiming
-openstatus check https://openstat.us \(enjson | jq `.summary'
+openstat.us \(ensort latency openstatus check https://openstat.us
+\(enregion fra,iad \(entiming openstatus check https://openstat.us \-X
+POST \-H `Authorization: Bearer \&...' \-d `{\(lqping\(rq:true}'
+openstatus check https://openstat.us \-d \(atpayload.json openstatus
+check https://openstat.us \(enjson | jq `.summary'
 .RE
 .PP
 Run a one\-shot HTTP check against a URL from 28 global regions.
 The check is executed by the public OpenStatus speed checker.
 No API token is required.
-Results stream to the terminal as they arrive from each region.
-Output is sorted in the order regions report back (roughly fastest
-first).
-Pass \(entiming to see DNS/Connection/TLS/TTFB/Transfer phase
-breakdowns.
-Pass \(enjson for a machine\-readable single object including all phase
-data.
+Bare hostnames default to https://.
+By default, results stream to the terminal as regions report back
+(\(ensort arrival).
+Pass \(ensort latency|region|status to sort results, \(enregion to
+filter regions, \(entiming to see DNS/Connection/TLS/TTFB/Transfer
+breakdowns, or \(enjson for machine\-readable output.
 Rate limit: 3 requests per 60 seconds.
 .PP
 Usage:
@@ -121,7 +805,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(12.7n) lw(32.0n) lw(4.4n) cw(8.3n) cw(12.7n).
+lw(10.4n) lw(38.8n) lw(3.6n) cw(6.8n) cw(10.4n).
 T{
 Name
 T}@T{
@@ -177,59 +861,32 @@ T}@T{
 T}@T{
 \f[I]none\f[R]
 T}
-.TE
-.SS \f[CR]monitors\f[R] command (aliases: \f[CR]m\f[R])
-Manage your monitors.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] monitors [ARGUMENTS...]
-.EE
-.SS \f[CR]monitors delete\f[R] subcommand
-Delete a monitor.
-.RS
-.PP
-openstatus monitors delete  openstatus monitors delete 12345 \-y
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] monitors delete [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(18.6n) lw(21.2n) lw(5.1n) cw(9.6n) cw(15.4n).
 T{
-Name
+\f[CR]\-\-sort=\(dq\&...\(dq\f[R]
 T}@T{
-Description
+Sort results by: arrival, latency, region, or status
 T}@T{
-Type
+string
 T}@T{
-Default value
+\f[CR]\(dqarrival\(dq\f[R]
 T}@T{
-Environment variables
+\f[I]none\f[R]
 T}
-_
 T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+\f[CR]\-\-region=\(dq\&...\(dq\f[R]
 T}@T{
-OpenStatus API Access Token
+Filter output to specific region codes, e.g.\ fra,iad (repeatable or
+comma\-separated)
 T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
-\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
+\f[CR]\-\-open\f[R]
 T}@T{
-Automatically accept the prompt
+Open the shareable check report in your browser
 T}@T{
 bool
 T}@T{
@@ -238,31 +895,28 @@ T}@T{
 \f[I]none\f[R]
 T}
 .TE
-.SS \f[CR]monitors info\f[R] subcommand
-Get a monitor information.
+.SS \f[CR]run\f[R] command (aliases: \f[CR]r\f[R])
+Run your uptime tests.
 .RS
 .PP
-openstatus monitors info  openstatus monitors info 12345 openstatus
-monitors info 12345 \(entime\-range 7d openstatus monitors info 12345
-\(enshow\-ping\-url
+openstatus run openstatus run \(enconfig custom\-config.yaml
 .RE
 .PP
-Fetch the monitor information including configuration, live status per
-region, and summary metrics.
-The ping URL of a heartbeat monitor is hidden unless \(enshow\-ping\-url
-is passed.
+Run the uptime tests defined in the config.openstatus.yaml.
+The config file should be in the following format: tests: ids: \-
+monitor\-id\-1 \- monitor\-id\-2.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] monitors info [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] run [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(16.6n) lw(26.4n) lw(4.6n) cw(8.6n) cw(13.8n).
+lw(17.4n) lw(17.4n) lw(4.8n) cw(16.8n) cw(13.8n).
 T{
 Name
 T}@T{
@@ -276,60 +930,63 @@ Environment variables
 T}
 _
 T{
+\f[CR]\-\-config=\(dq\&...\(dq\f[R]
+T}@T{
+The configuration file
+T}@T{
+string
+T}@T{
+\f[CR]\(dqconfig.openstatus.yaml\(dq\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
 \f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
 T}@T{
 OpenStatus API Access Token
 T}@T{
 string
 T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-time\-range=\(dq\&...\(dq\f[R]
-T}@T{
-Time range for summary metrics (1d, 7d, 14d)
-T}@T{
-string
-T}@T{
-\f[CR]\(dq1d\(dq\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-show\-ping\-url\f[R]
-T}@T{
-Reveal the ping URL of a heartbeat monitor
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
 T}@T{
 \f[I]none\f[R]
 T}
 .TE
-.SS \f[CR]monitors list\f[R] subcommand
-List all monitors.
-.RS
+.SS \f[CR]private\-locations\f[R] command (aliases: \f[CR]pl\f[R])
+Manage private locations.
 .PP
-openstatus monitors list openstatus monitors list \(enall
-.RE
-.PP
-List all monitors.
-The list shows all your monitors attached to your workspace.
-It displays the ID, name, URL, and kind of each monitor.
+Private locations are self\-hosted checker agents that run monitors from
+inside your own network.
+This command lists them, shows their details, and creates new ones.
+Public regions (Fly.io, Koyeb, Railway) are not listed here; they appear
+in `openstatus monitors info' and `openstatus check'.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] monitors list [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] private\-locations [ARGUMENTS...]
+.EE
+.SS \f[CR]private\-locations list\f[R] subcommand
+List all private locations.
+.RS
+.PP
+openstatus private\-locations list openstatus pl list openstatus pl list
+\(enlimit 10
+.RE
+.PP
+List the private locations in your workspace, with the health of each
+agent and the number of monitors it runs.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] private\-locations list [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(17.1n) lw(25.3n) lw(4.7n) cw(8.8n) cw(14.1n).
+lw(13.7n) lw(34.5n) lw(3.8n) cw(7.1n) cw(10.9n).
 T{
 Name
 T}@T{
@@ -343,77 +1000,255 @@ Environment variables
 T}
 _
 T{
-\f[CR]\-\-all\f[R]
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
 T}@T{
-List all monitors including inactive ones
+OpenStatus API Access Token
 T}@T{
-bool
+string
 T}@T{
-\f[CR]false\f[R]
 T}@T{
 \f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-.TE
-.SS \f[CR]monitors logs\f[R] subcommand
-List HTTP response logs for a monitor.
-.RS
-.PP
-openstatus monitors logs  openstatus monitors logs 12345 openstatus
-monitors logs 12345 \(enlimit 10 openstatus monitors logs 12345
-\(enlimit 5 \(enoffset 5 openstatus monitors logs 12345 \(enfrom
-2026\-05\-06T00:00:00Z \(ento 2026\-05\-07T00:00:00Z
-.RE
-.PP
-List HTTP response logs for a monitor from the 14\-day retention window.
-Supports pagination and time filtering.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] monitors logs [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(17.2n) lw(24.9n) lw(4.7n) cw(8.9n) cw(14.2n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
 T}
 T{
 \f[CR]\-\-limit=\(dq\&...\(dq\f[R]
 T}@T{
-Maximum number of logs to return (1\-100)
+Maximum number of private locations to return (1\-100; all when omitted)
+T}@T{
+int
+T}@T{
+\f[CR]0\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]private\-locations info\f[R] subcommand
+Get private location details.
+.RS
+.PP
+openstatus private\-locations info  openstatus pl info pl_1a2b3c
+openstatus pl info pl_1a2b3c \(enshow\-token
+.RE
+.PP
+Fetch a private location including the monitors it runs and its agent
+token.
+The token is masked unless \(enshow\-token is passed.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] private\-locations info [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.8n) lw(26.6n) lw(4.6n) cw(8.7n) cw(13.3n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-show\-token\f[R]
+T}@T{
+Reveal the agent token instead of masking it
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]private\-locations create\f[R] subcommand
+Create a private location.
+.RS
+.PP
+openstatus private\-locations create \(enname office\-paris openstatus
+pl create \(enname office\-paris \(enmonitor\-ids 12345,12346 openstatus
+pl create \(enname office\-paris \(enmetadata env=prod \(enmetadata
+team=infra
+.RE
+.PP
+Create a private location and print its agent token.
+The token is shown in full because you need it to configure the agent;
+retrieve it later with `openstatus pl info \(enshow\-token'.
+Run without \(enname in an interactive terminal to be prompted,
+including a picker for the monitors to attach.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] private\-locations create [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(15.6n) lw(29.6n) lw(4.3n) cw(8.1n) cw(12.4n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-name=\(dq\&...\(dq\f[R]
+T}@T{
+Name of the private location
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-monitor\-ids=\(dq\&...\(dq\f[R]
+T}@T{
+Monitor IDs to attach, comma\-separated or repeated
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-metadata=\(dq\&...\(dq\f[R]
+T}@T{
+Key/value label, repeatable: \(enmetadata =
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident\f[R] command (aliases: \f[CR]inc\f[R], \f[CR]incidents\f[R])
+Declare and run incidents.
+.PP
+Incidents are the internal response to an outage: severity, commander,
+lifecycle (open \-> mitigated \-> resolved, or canceled), timeline
+notes, a linked public status report and the postmortem.
+Use `openstatus status\-report' for the public communication on a status
+page.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident [ARGUMENTS...]
+.EE
+.SS \f[CR]incident list\f[R] subcommand
+List incidents.
+.RS
+.PP
+openstatus incident list openstatus inc list \(enactive openstatus inc
+list \(enstatus open,mitigated \(enlimit 10
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident list [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(13.7n) lw(34.5n) lw(3.8n) cw(7.1n) cw(10.9n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-status=\(dq\&...\(dq\f[R]
+T}@T{
+Filter by status, comma\-separated (open, mitigated, resolved, canceled)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-active\f[R]
+T}@T{
+Only incidents that are not closed
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-closed\f[R]
+T}@T{
+Only closed incidents
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
+T}@T{
+Maximum number of incidents to return (1\-100, defaults to 50)
 T}@T{
 int
 T}@T{
@@ -424,7 +1259,7 @@ T}
 T{
 \f[CR]\-\-offset=\(dq\&...\(dq\f[R]
 T}@T{
-Number of logs to skip for pagination
+Number of incidents to skip
 T}@T{
 int
 T}@T{
@@ -432,49 +1267,25 @@ T}@T{
 T}@T{
 \f[I]none\f[R]
 T}
-T{
-\f[CR]\-\-from=\(dq\&...\(dq\f[R]
-T}@T{
-Start of time window (RFC 3339 format)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-to=\(dq\&...\(dq\f[R]
-T}@T{
-End of time window (RFC 3339 format)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
 .TE
-.SS \f[CR]monitors log\-info\f[R] subcommand
-Get detailed HTTP response log for a monitor.
+.SS \f[CR]incident info\f[R] subcommand
+Get incident details and timeline.
 .RS
 .PP
-openstatus monitors log\-info   openstatus monitors log\-info 12345
-abc\-def\-ghi
+openstatus incident info  openstatus inc info 42
 .RE
-.PP
-Fetch a single HTTP response log with full details including timing
-phases, response headers, and assertion results.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] monitors log\-info [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] incident info [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
+lw(16.6n) lw(27.0n) lw(4.6n) cw(8.6n) cw(13.2n).
 T{
 Name
 T}@T{
@@ -495,34 +1306,47 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-web\f[R]
+T}@T{
+Open the incident in the OpenStatus dashboard
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
 T}
 .TE
-.SS \f[CR]monitors pings\f[R] subcommand
-List the pings a heartbeat monitor received.
+.SS \f[CR]incident declare\f[R] subcommand (aliases: \f[CR]create\f[R])
+Declare a new incident.
 .RS
 .PP
-openstatus monitors pings  openstatus monitors pings 12345 openstatus
-monitors pings 12345 \(enkind fail openstatus monitors pings 12345
-\(enfrom 2026\-11\-01T00:00:00Z \(ento 2026\-11\-02T00:00:00Z openstatus
-monitors pings 12345 \(enjson | jq `.pings[0].body'
+openstatus incident declare \(entitle \(lqCheckout API returns 502\(rq
+\(enseverity major openstatus inc declare \(entitle \(lqDatabase
+down\(rq \(enseverity critical \(encommander jane\(atexample.com
+\(enslack ID=$(openstatus inc declare \(entitle \(lqLogin errors\(rq
+\(enseverity minor \-q)
 .RE
 .PP
-List the pings a heartbeat monitor received, newest first.
-Request headers and body are only included in \(enjson output.
-Requires a plan with response logs.
+Declare a new incident in the open status.
+Run without \(entitle or \(enseverity in an interactive terminal to be
+prompted.
+In scripts, pass every required flag.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] monitors pings [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] incident declare [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(14.9n) lw(30.9n) lw(4.1n) cw(7.7n) cw(12.4n).
+lw(14.5n) lw(32.5n) lw(4.0n) cw(7.5n) cw(11.5n).
 T{
 Name
 T}@T{
@@ -543,23 +1367,12 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
-T}@T{
-Maximum number of pings to return (1\-100)
-T}@T{
-int
-T}@T{
-\f[CR]0\f[R]
-T}@T{
 \f[I]none\f[R]
 T}
 T{
-\f[CR]\-\-from=\(dq\&...\(dq\f[R]
+\f[CR]\-\-title=\(dq\&...\(dq\f[R]
 T}@T{
-Start of time window (RFC 3339 format)
+Title of the incident (1\-256 characters)
 T}@T{
 string
 T}@T{
@@ -567,19 +1380,9 @@ T}@T{
 \f[I]none\f[R]
 T}
 T{
-\f[CR]\-\-to=\(dq\&...\(dq\f[R]
+\f[CR]\-\-severity=\(dq\&...\(dq\f[R]
 T}@T{
-End of time window (RFC 3339 format)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-kind=\(dq\&...\(dq\f[R]
-T}@T{
-Only show pings of this kind: success or fail (repeatable)
+Severity of the incident (critical, major, minor)
 T}@T{
 string
 T}@T{
@@ -587,37 +1390,77 @@ T}@T{
 \f[I]none\f[R]
 T}
 T{
-\f[CR]\-\-cursor=\(dq\&...\(dq\f[R]
+\f[CR]\-\-summary=\(dq\&...\(dq\f[R]
 T}@T{
-Cursor from a previous page
+Short human summary
 T}@T{
 string
 T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-commander=\(dq\&...\(dq\f[R]
+T}@T{
+Email of the workspace member leading the response
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-started\-at=\(dq\&...\(dq\f[R]
+T}@T{
+When the impact began (RFC 3339 or relative, e.g.\ 30m, 2h, now)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-status\-report\-id=\(dq\&...\(dq\f[R]
+T}@T{
+ID of an existing status report to link
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-slack\f[R]
+T}@T{
+Open a dedicated Slack channel when Slack is connected
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
 T}@T{
 \f[I]none\f[R]
 T}
 .TE
-.SS \f[CR]monitors trigger\f[R] subcommand
-Trigger a monitor execution.
+.SS \f[CR]incident update\f[R] subcommand
+Edit an incident\(cqs title, severity, summary, commander or start time.
 .RS
 .PP
-openstatus monitors trigger  openstatus monitors trigger 12345
+openstatus incident update  [flags] openstatus inc update 42
+\(enseverity critical openstatus inc update 42 \(encommander
+jane\(atexample.com openstatus inc update 42 \(enclear\-summary
 .RE
-.PP
-Trigger a monitor execution on demand.
-This command allows you to launch your tests on demand.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] monitors trigger [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] incident update [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
+lw(14.7n) lw(32.0n) lw(4.1n) cw(7.6n) cw(11.7n).
 T{
 Name
 T}@T{
@@ -638,34 +1481,108 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-title=\(dq\&...\(dq\f[R]
+T}@T{
+New title (1\-256 characters)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-severity=\(dq\&...\(dq\f[R]
+T}@T{
+New severity (critical, major, minor)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-summary=\(dq\&...\(dq\f[R]
+T}@T{
+New summary
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-clear\-summary\f[R]
+T}@T{
+Remove the summary
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-commander=\(dq\&...\(dq\f[R]
+T}@T{
+Email of the new commander
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-clear\-commander\f[R]
+T}@T{
+Unassign the commander
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-started\-at=\(dq\&...\(dq\f[R]
+T}@T{
+New start of impact (RFC 3339 or relative, e.g.\ 30m, 2h, now)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
 T}
 .TE
-.SS \f[CR]monitors regenerate\-token\f[R] subcommand
-Replace the ping URL of a heartbeat monitor.
+.SS \f[CR]incident set\-status\f[R] subcommand
+Move an incident to a new status.
 .RS
 .PP
-openstatus monitors regenerate\-token  openstatus monitors
-regenerate\-token 12345 openstatus monitors regenerate\-token 12345 \-y
-openstatus monitors regenerate\-token 12345 \-y \-q | pbcopy
+openstatus incident set\-status  \(enstatus
+<open|mitigated|resolved|canceled> [\(ennote \(lq\&...\(rq] openstatus
+inc set\-status 42 \(enstatus mitigated \(ennote \(lqRolled back the
+deploy\(rq
 .RE
 .PP
-Replace the ping URL of a heartbeat monitor, for example after it
-leaked.
-The current URL stops working immediately, so update your job with the
-new one.
+Allowed transitions: open \-> mitigated, resolved or canceled; mitigated
+\-> resolved, open or canceled; resolved \-> open.
+Canceled is terminal and closes the incident.
+A linked status report is not updated: post the public update with
+`openstatus status\-report add\-update'.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] monitors regenerate\-token [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] incident set\-status [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(18.6n) lw(21.2n) lw(5.1n) cw(9.6n) cw(15.4n).
+lw(15.9n) lw(29.0n) lw(4.4n) cw(8.2n) cw(12.6n).
 T{
 Name
 T}@T{
@@ -686,12 +1603,908 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-status=\(dq\&...\(dq\f[R]
+T}@T{
+Target status (open, mitigated, resolved, canceled)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-note=\(dq\&...\(dq\f[R]
+T}@T{
+Note recorded on the timeline with the change
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
 T}@T{
 Automatically accept the prompt
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident mitigate\f[R] subcommand
+Mark an incident as mitigated.
+.RS
+.PP
+openstatus incident mitigate  [\(ennote \(lq\&...\(rq] openstatus inc
+mitigate 42 \(ennote \(lq\&...\(rq
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident mitigate [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.6n) lw(27.0n) lw(4.6n) cw(8.6n) cw(13.2n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-note=\(dq\&...\(dq\f[R]
+T}@T{
+Note recorded on the timeline with the change
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident resolve\f[R] subcommand
+Mark an incident as resolved.
+.RS
+.PP
+openstatus incident resolve  [\(ennote \(lq\&...\(rq] openstatus inc
+resolve 42 \(ennote \(lq\&...\(rq
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident resolve [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.6n) lw(27.0n) lw(4.6n) cw(8.6n) cw(13.2n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-note=\(dq\&...\(dq\f[R]
+T}@T{
+Note recorded on the timeline with the change
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident reopen\f[R] subcommand
+Reopen a mitigated or resolved incident.
+.RS
+.PP
+openstatus incident reopen  [\(ennote \(lq\&...\(rq] openstatus inc
+reopen 42 \(ennote \(lq\&...\(rq
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident reopen [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.6n) lw(27.0n) lw(4.6n) cw(8.6n) cw(13.2n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-note=\(dq\&...\(dq\f[R]
+T}@T{
+Note recorded on the timeline with the change
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident cancel\f[R] subcommand
+Cancel an incident (closes it).
+.RS
+.PP
+openstatus incident cancel  [\(ennote \(lq\&...\(rq] openstatus inc
+cancel 42 \(ennote \(lq\&...\(rq
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident cancel [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.6n) lw(27.0n) lw(4.6n) cw(8.6n) cw(13.2n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-note=\(dq\&...\(dq\f[R]
+T}@T{
+Note recorded on the timeline with the change
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
+T}@T{
+Automatically accept the prompt
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident note\f[R] subcommand
+Add a note to an incident timeline.
+.RS
+.PP
+openstatus incident note  \(enmessage \(lqRolled back the deploy\(rq
+echo \(lqmulti\-line markdown\(rq | openstatus inc note 42 \(enmessage
+\-
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident note [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(14.0n) lw(33.8n) lw(3.9n) cw(7.2n) cw(11.1n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-message=\(dq\&...\(dq\f[R] (\f[CR]\-m\f[R])
+T}@T{
+Note text in markdown (1\-10000 characters); use \- to read from stdin
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident link\-report\f[R] subcommand
+Link a public status report to an incident.
+.RS
+.PP
+openstatus incident link\-report   openstatus inc link\-report 42 123
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident link\-report [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident unlink\-report\f[R] subcommand
+Remove the link to an incident\(cqs status report.
+.RS
+.PP
+openstatus incident unlink\-report  openstatus inc unlink\-report 42
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident unlink\-report [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident close\f[R] subcommand
+Close a resolved incident.
+.RS
+.PP
+openstatus incident close  openstatus inc close 42 \(enskip\-postmortem
+\-y
+.RE
+.PP
+Close a resolved incident.
+A closed incident is read\-only except for its postmortem.
+Requires an approved postmortem, or \(enskip\-postmortem.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident close [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(18.0n) lw(23.5n) lw(5.0n) cw(9.3n) cw(14.2n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-skip\-postmortem\f[R]
+T}@T{
+Close without an approved postmortem
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
+T}@T{
+Automatically accept the prompt
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident delete\f[R] subcommand
+Delete an incident declared by mistake.
+.RS
+.PP
+openstatus incident delete  openstatus inc delete 42 \-y
+.RE
+.PP
+Delete an incident declared by mistake.
+Only allowed while the incident is open and was never mitigated,
+resolved or closed; cancel it otherwise.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident delete [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(18.8n) lw(21.4n) lw(5.2n) cw(9.7n) cw(14.9n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
+T}@T{
+Automatically accept the prompt
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident postmortem\f[R] subcommand (aliases: \f[CR]pm\f[R])
+Read, write and approve an incident\(cqs postmortem.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident postmortem [ARGUMENTS...]
+.EE
+.SS \f[CR]incident postmortem show\f[R] subcommand
+Show the postmortem of an incident.
+.RS
+.PP
+openstatus incident postmortem show  openstatus inc pm show 42 >
+postmortem.md
+.RE
+.PP
+In a terminal, prints the review status and the markdown body through
+your pager.
+When piped, prints only the markdown body, so it can be edited and sent
+back with `openstatus inc pm edit  \(enfile postmortem.md'.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident postmortem show [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident postmortem edit\f[R] subcommand
+Write or replace the postmortem of a resolved incident.
+.RS
+.PP
+openstatus incident postmortem edit  \(enfile postmortem.md cat
+postmortem.md | openstatus inc pm edit 42 \(enfile \- openstatus inc pm
+edit 42 \(encontent \(lq## Summary \&...\(rq
+.RE
+.PP
+Replaces the whole markdown body.
+An approved postmortem stays approved.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident postmortem edit [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(16.1n) lw(28.3n) lw(4.4n) cw(8.3n) cw(12.8n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-file=\(dq\&...\(dq\f[R]
+T}@T{
+Markdown file to upload; use \- to read from stdin
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-content=\(dq\&...\(dq\f[R]
+T}@T{
+Markdown body passed inline
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]incident postmortem approve\f[R] subcommand
+Approve the postmortem, optionally closing the incident.
+.RS
+.PP
+openstatus incident postmortem approve  openstatus inc pm approve 42
+\(enclose \-y
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] incident postmortem approve [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(18.8n) lw(21.4n) lw(5.2n) cw(9.7n) cw(14.9n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-close\f[R]
+T}@T{
+Also close the incident
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
+T}@T{
+Automatically accept the prompt
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]notification\f[R] command (aliases: \f[CR]n\f[R])
+Manage notifications.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] notification [ARGUMENTS...]
+.EE
+.SS \f[CR]notification list\f[R] subcommand
+List all notifications.
+.RS
+.PP
+openstatus notification list openstatus notification list \(enlimit 10
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] notification list [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(14.1n) lw(33.5n) lw(3.9n) cw(7.3n) cw(11.2n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
+T}@T{
+Maximum number of notifications to return (1\-100; all when omitted)
+T}@T{
+int
+T}@T{
+\f[CR]0\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]notification info\f[R] subcommand
+Get notification details.
+.RS
+.PP
+openstatus notification info  openstatus notification info 12345
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] notification info [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]status\-page\f[R] command (aliases: \f[CR]sp\f[R])
+Manage status pages.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] status\-page [ARGUMENTS...]
+.EE
+.SS \f[CR]status\-page list\f[R] subcommand
+List all status pages.
+.RS
+.PP
+openstatus status\-page list openstatus status\-page list \(enlimit 10
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] status\-page list [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(14.9n) lw(31.4n) lw(4.1n) cw(7.7n) cw(11.8n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
+T}@T{
+Maximum number of pages to return (1\-100; all when omitted)
+T}@T{
+int
+T}@T{
+\f[CR]0\f[R]
+T}@T{
+\f[I]none\f[R]
+T}
+.TE
+.SS \f[CR]status\-page info\f[R] subcommand
+Get status page details.
+.RS
+.PP
+openstatus status\-page info  openstatus status\-page info 12345
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] status\-page info [COMMAND FLAGS] [ARGUMENTS...]
+.EE
+.PP
+The following flags are supported:
+.PP
+.TS
+tab(@);
+lw(18.0n) lw(23.5n) lw(5.0n) cw(9.3n) cw(14.2n).
+T{
+Name
+T}@T{
+Description
+T}@T{
+Type
+T}@T{
+Default value
+T}@T{
+Environment variables
+T}
+_
+T{
+\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+T}@T{
+OpenStatus API Access Token
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-web\f[R]
+T}@T{
+Open the status page in your browser
 T}@T{
 bool
 T}@T{
@@ -726,7 +2539,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(14.1n) lw(33.1n) lw(3.9n) cw(7.3n) cw(11.7n).
+lw(14.2n) lw(33.3n) lw(3.9n) cw(7.3n) cw(11.3n).
 T{
 Name
 T}@T{
@@ -747,7 +2560,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-status=\(dq\&...\(dq\f[R]
@@ -788,7 +2601,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
+lw(16.0n) lw(28.7n) lw(4.4n) cw(8.3n) cw(12.7n).
 T{
 Name
 T}@T{
@@ -809,7 +2622,18 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-web\f[R]
+T}@T{
+Open the status report in the OpenStatus dashboard
+T}@T{
+bool
+T}@T{
+\f[CR]false\f[R]
+T}@T{
+\f[I]none\f[R]
 T}
 .TE
 .SS \f[CR]status\-report create\f[R] subcommand
@@ -831,7 +2655,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(8.3n) lw(48.3n) lw(2.3n) cw(4.3n) cw(6.9n).
+lw(8.3n) lw(48.5n) lw(2.3n) cw(4.3n) cw(6.6n).
 T{
 Name
 T}@T{
@@ -852,7 +2676,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-title=\(dq\&...\(dq\f[R]
@@ -967,7 +2791,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(14.8n) lw(31.2n) lw(4.1n) cw(7.7n) cw(12.3n).
+lw(14.9n) lw(31.4n) lw(4.1n) cw(7.7n) cw(11.8n).
 T{
 Name
 T}@T{
@@ -988,7 +2812,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-title=\(dq\&...\(dq\f[R]
@@ -1029,7 +2853,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(18.6n) lw(21.2n) lw(5.1n) cw(9.6n) cw(15.4n).
+lw(18.8n) lw(21.4n) lw(5.2n) cw(9.7n) cw(14.9n).
 T{
 Name
 T}@T{
@@ -1050,7 +2874,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
@@ -1082,7 +2906,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(8.4n) lw(48.0n) lw(2.3n) cw(4.3n) cw(6.9n).
+lw(8.4n) lw(48.2n) lw(2.3n) cw(4.4n) cw(6.7n).
 T{
 Name
 T}@T{
@@ -1103,7 +2927,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-status=\(dq\&...\(dq\f[R]
@@ -1159,1137 +2983,6 @@ T}@T{
 \f[I]none\f[R]
 T}
 .TE
-.SS \f[CR]incident\f[R] command (aliases: \f[CR]inc\f[R], \f[CR]incidents\f[R])
-Declare and run incidents.
-.PP
-Incidents are the internal response to an outage: severity, commander,
-lifecycle (open \-> mitigated \-> resolved, or canceled), timeline
-notes, a linked public status report and the postmortem.
-Use `openstatus status\-report' for the public communication on a status
-page.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident [ARGUMENTS...]
-.EE
-.SS \f[CR]incident list\f[R] subcommand
-List incidents.
-.RS
-.PP
-openstatus incident list openstatus inc list \(enactive openstatus inc
-list \(enstatus open,mitigated \(enlimit 10
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident list [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(13.6n) lw(34.3n) lw(3.8n) cw(7.0n) cw(11.3n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-status=\(dq\&...\(dq\f[R]
-T}@T{
-Filter by status, comma\-separated (open, mitigated, resolved, canceled)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-active\f[R]
-T}@T{
-Only incidents that are not closed
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-closed\f[R]
-T}@T{
-Only closed incidents
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
-T}@T{
-Maximum number of incidents to return (1\-100, defaults to 50)
-T}@T{
-int
-T}@T{
-\f[CR]0\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-offset=\(dq\&...\(dq\f[R]
-T}@T{
-Number of incidents to skip
-T}@T{
-int
-T}@T{
-\f[CR]0\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident info\f[R] subcommand
-Get incident details and timeline.
-.RS
-.PP
-openstatus incident info  openstatus inc info 42
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident info [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-.TE
-.SS \f[CR]incident declare\f[R] subcommand (aliases: \f[CR]create\f[R])
-Declare a new incident.
-.RS
-.PP
-openstatus incident declare \(entitle \(lqCheckout API returns 502\(rq
-\(enseverity major openstatus inc declare \(entitle \(lqDatabase
-down\(rq \(enseverity critical \(encommander jane\(atexample.com
-\(enslack ID=$(openstatus inc declare \(entitle \(lqLogin errors\(rq
-\(enseverity minor \-q)
-.RE
-.PP
-Declare a new incident in the open status.
-Run without \(entitle or \(enseverity in an interactive terminal to be
-prompted.
-In scripts, pass every required flag.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident declare [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(15.4n) lw(29.7n) lw(4.2n) cw(8.0n) cw(12.7n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-title=\(dq\&...\(dq\f[R]
-T}@T{
-Title of the incident (1\-256 characters)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-severity=\(dq\&...\(dq\f[R]
-T}@T{
-Severity of the incident (critical, major, minor)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-summary=\(dq\&...\(dq\f[R]
-T}@T{
-Short human summary
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-commander=\(dq\&...\(dq\f[R]
-T}@T{
-Email of the workspace member leading the response
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-started\-at=\(dq\&...\(dq\f[R]
-T}@T{
-When the impact began (RFC 3339, defaults to now)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-status\-report\-id=\(dq\&...\(dq\f[R]
-T}@T{
-ID of an existing status report to link
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-slack\f[R]
-T}@T{
-Open a dedicated Slack channel when Slack is connected
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident update\f[R] subcommand
-Edit an incident\(cqs title, severity, summary, commander or start time.
-.RS
-.PP
-openstatus incident update  [flags] openstatus inc update 42
-\(enseverity critical openstatus inc update 42 \(encommander
-jane\(atexample.com openstatus inc update 42 \(enclear\-summary
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident update [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(17.7n) lw(23.7n) lw(4.9n) cw(9.1n) cw(14.6n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-title=\(dq\&...\(dq\f[R]
-T}@T{
-New title (1\-256 characters)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-severity=\(dq\&...\(dq\f[R]
-T}@T{
-New severity (critical, major, minor)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-summary=\(dq\&...\(dq\f[R]
-T}@T{
-New summary
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-clear\-summary\f[R]
-T}@T{
-Remove the summary
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-commander=\(dq\&...\(dq\f[R]
-T}@T{
-Email of the new commander
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-clear\-commander\f[R]
-T}@T{
-Unassign the commander
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-started\-at=\(dq\&...\(dq\f[R]
-T}@T{
-New start of impact (RFC 3339)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident set\-status\f[R] subcommand
-Move an incident to a new status.
-.RS
-.PP
-openstatus incident set\-status  \(enstatus
-<open|mitigated|resolved|canceled> [\(ennote \(lq\&...\(rq] openstatus
-inc set\-status 42 \(enstatus mitigated \(ennote \(lqRolled back the
-deploy\(rq
-.RE
-.PP
-Allowed transitions: open \-> mitigated, resolved or canceled; mitigated
-\-> resolved, open or canceled; resolved \-> open.
-Canceled is terminal and closes the incident.
-A linked status report is not updated: post the public update with
-`openstatus status\-report add\-update'.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident set\-status [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(15.7n) lw(28.8n) lw(4.3n) cw(8.1n) cw(13.0n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-status=\(dq\&...\(dq\f[R]
-T}@T{
-Target status (open, mitigated, resolved, canceled)
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-note=\(dq\&...\(dq\f[R]
-T}@T{
-Note recorded on the timeline with the change
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
-T}@T{
-Automatically accept the prompt
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident mitigate\f[R] subcommand
-Mark an incident as mitigated.
-.RS
-.PP
-openstatus incident mitigate  [\(ennote \(lq\&...\(rq] openstatus inc
-mitigate 42 \(ennote \(lq\&...\(rq
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident mitigate [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(16.5n) lw(26.7n) lw(4.6n) cw(8.5n) cw(13.7n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-note=\(dq\&...\(dq\f[R]
-T}@T{
-Note recorded on the timeline with the change
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident resolve\f[R] subcommand
-Mark an incident as resolved.
-.RS
-.PP
-openstatus incident resolve  [\(ennote \(lq\&...\(rq] openstatus inc
-resolve 42 \(ennote \(lq\&...\(rq
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident resolve [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(16.5n) lw(26.7n) lw(4.6n) cw(8.5n) cw(13.7n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-note=\(dq\&...\(dq\f[R]
-T}@T{
-Note recorded on the timeline with the change
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident reopen\f[R] subcommand
-Reopen a mitigated or resolved incident.
-.RS
-.PP
-openstatus incident reopen  [\(ennote \(lq\&...\(rq] openstatus inc
-reopen 42 \(ennote \(lq\&...\(rq
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident reopen [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(16.5n) lw(26.7n) lw(4.6n) cw(8.5n) cw(13.7n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-note=\(dq\&...\(dq\f[R]
-T}@T{
-Note recorded on the timeline with the change
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident cancel\f[R] subcommand
-Cancel an incident (closes it).
-.RS
-.PP
-openstatus incident cancel  [\(ennote \(lq\&...\(rq] openstatus inc
-cancel 42 \(ennote \(lq\&...\(rq
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident cancel [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(16.5n) lw(26.7n) lw(4.6n) cw(8.5n) cw(13.7n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-note=\(dq\&...\(dq\f[R]
-T}@T{
-Note recorded on the timeline with the change
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
-T}@T{
-Automatically accept the prompt
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident note\f[R] subcommand
-Add a note to an incident timeline.
-.RS
-.PP
-openstatus incident note  \(enmessage \(lqRolled back the deploy\(rq
-echo \(lqmulti\-line markdown\(rq | openstatus inc note 42 \(enmessage
-\-
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident note [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(13.9n) lw(33.6n) lw(3.8n) cw(7.2n) cw(11.5n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-message=\(dq\&...\(dq\f[R] (\f[CR]\-m\f[R])
-T}@T{
-Note text in markdown (1\-10000 characters); use \- to read from stdin
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident link\-report\f[R] subcommand
-Link a public status report to an incident.
-.RS
-.PP
-openstatus incident link\-report   openstatus inc link\-report 42 123
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident link\-report [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-.TE
-.SS \f[CR]incident unlink\-report\f[R] subcommand
-Remove the link to an incident\(cqs status report.
-.RS
-.PP
-openstatus incident unlink\-report  openstatus inc unlink\-report 42
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident unlink\-report [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-.TE
-.SS \f[CR]incident close\f[R] subcommand
-Close a resolved incident.
-.RS
-.PP
-openstatus incident close  openstatus inc close 42 \(enskip\-postmortem
-\-y
-.RE
-.PP
-Close a resolved incident.
-A closed incident is read\-only except for its postmortem.
-Requires an approved postmortem, or \(enskip\-postmortem.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident close [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(17.8n) lw(23.3n) lw(4.9n) cw(9.2n) cw(14.7n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-skip\-postmortem\f[R]
-T}@T{
-Close without an approved postmortem
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
-T}@T{
-Automatically accept the prompt
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident delete\f[R] subcommand
-Delete an incident declared by mistake.
-.RS
-.PP
-openstatus incident delete  openstatus inc delete 42 \-y
-.RE
-.PP
-Delete an incident declared by mistake.
-Only allowed while the incident is open and was never mitigated,
-resolved or closed; cancel it otherwise.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident delete [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(18.6n) lw(21.2n) lw(5.1n) cw(9.6n) cw(15.4n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
-T}@T{
-Automatically accept the prompt
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident postmortem\f[R] subcommand (aliases: \f[CR]pm\f[R])
-Read, write and approve an incident\(cqs postmortem.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident postmortem [ARGUMENTS...]
-.EE
-.SS \f[CR]incident postmortem show\f[R] subcommand
-Show the postmortem of an incident.
-.RS
-.PP
-openstatus incident postmortem show  openstatus inc pm show 42 >
-postmortem.md
-.RE
-.PP
-In a terminal, prints the review status and the markdown body through
-your pager.
-When piped, prints only the markdown body, so it can be edited and sent
-back with `openstatus inc pm edit  \(enfile postmortem.md'.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident postmortem show [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-.TE
-.SS \f[CR]incident postmortem edit\f[R] subcommand
-Write or replace the postmortem of a resolved incident.
-.RS
-.PP
-openstatus incident postmortem edit  \(enfile postmortem.md cat
-postmortem.md | openstatus inc pm edit 42 \(enfile \- openstatus inc pm
-edit 42 \(encontent \(lq## Summary \&...\(rq
-.RE
-.PP
-Replaces the whole markdown body.
-An approved postmortem stays approved.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident postmortem edit [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(16.0n) lw(28.1n) lw(4.4n) cw(8.3n) cw(13.2n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-file=\(dq\&...\(dq\f[R]
-T}@T{
-Markdown file to upload; use \- to read from stdin
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-content=\(dq\&...\(dq\f[R]
-T}@T{
-Markdown body passed inline
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]incident postmortem approve\f[R] subcommand
-Approve the postmortem, optionally closing the incident.
-.RS
-.PP
-openstatus incident postmortem approve  openstatus inc pm approve 42
-\(enclose \-y
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] incident postmortem approve [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(18.6n) lw(21.2n) lw(5.1n) cw(9.6n) cw(15.4n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-close\f[R]
-T}@T{
-Also close the incident
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
-T}@T{
-Automatically accept the prompt
-T}@T{
-bool
-T}@T{
-\f[CR]false\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
 .SS \f[CR]maintenance\f[R] command (aliases: \f[CR]mt\f[R])
 Manage maintenance windows.
 .PP
@@ -2316,7 +3009,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(14.1n) lw(33.1n) lw(3.9n) cw(7.3n) cw(11.7n).
+lw(14.2n) lw(33.3n) lw(3.9n) cw(7.3n) cw(11.3n).
 T{
 Name
 T}@T{
@@ -2337,7 +3030,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-page\-id=\(dq\&...\(dq\f[R]
@@ -2378,7 +3071,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
 T{
 Name
 T}@T{
@@ -2399,7 +3092,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 .TE
 .SS \f[CR]maintenance create\f[R] subcommand
@@ -2421,7 +3114,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(15.4n) lw(29.7n) lw(4.2n) cw(8.0n) cw(12.7n).
+lw(13.2n) lw(35.9n) lw(3.6n) cw(6.8n) cw(10.5n).
 T{
 Name
 T}@T{
@@ -2442,7 +3135,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-title=\(dq\&...\(dq\f[R]
@@ -2467,7 +3160,7 @@ T}
 T{
 \f[CR]\-\-from=\(dq\&...\(dq\f[R]
 T}@T{
-Start time of the maintenance window (RFC 3339 format)
+Start time (RFC 3339 or relative, e.g.\ now, +1h)
 T}@T{
 string
 T}@T{
@@ -2477,7 +3170,19 @@ T}
 T{
 \f[CR]\-\-to=\(dq\&...\(dq\f[R]
 T}@T{
-End time of the maintenance window (RFC 3339 format)
+End time (RFC 3339 or relative, e.g.\ +2h; mutually exclusive with
+\(enduration)
+T}@T{
+string
+T}@T{
+T}@T{
+\f[I]none\f[R]
+T}
+T{
+\f[CR]\-\-duration=\(dq\&...\(dq\f[R]
+T}@T{
+Maintenance duration from \(enfrom, e.g.\ 90m, 2h (mutually exclusive
+with \(ento)
 T}@T{
 string
 T}@T{
@@ -2535,7 +3240,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(14.8n) lw(31.2n) lw(4.1n) cw(7.7n) cw(12.3n).
+lw(14.9n) lw(31.4n) lw(4.1n) cw(7.7n) cw(11.8n).
 T{
 Name
 T}@T{
@@ -2556,7 +3261,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-title=\(dq\&...\(dq\f[R]
@@ -2581,7 +3286,7 @@ T}
 T{
 \f[CR]\-\-from=\(dq\&...\(dq\f[R]
 T}@T{
-New start time (RFC 3339 format)
+New start time (RFC 3339 or relative, e.g.\ now, +1h)
 T}@T{
 string
 T}@T{
@@ -2591,7 +3296,7 @@ T}
 T{
 \f[CR]\-\-to=\(dq\&...\(dq\f[R]
 T}@T{
-New end time (RFC 3339 format)
+New end time (RFC 3339 or relative, e.g.\ +2h)
 T}@T{
 string
 T}@T{
@@ -2626,7 +3331,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(18.6n) lw(21.2n) lw(5.1n) cw(9.6n) cw(15.4n).
+lw(18.8n) lw(21.4n) lw(5.2n) cw(9.7n) cw(14.9n).
 T{
 Name
 T}@T{
@@ -2647,7 +3352,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 T{
 \f[CR]\-\-auto\-accept\f[R] (\f[CR]\-y\f[R])
@@ -2661,32 +3366,32 @@ T}@T{
 \f[I]none\f[R]
 T}
 .TE
-.SS \f[CR]status\-page\f[R] command (aliases: \f[CR]sp\f[R])
-Manage status pages.
+.SS \f[CR]terraform\f[R] command (aliases: \f[CR]tf\f[R])
+Generate Terraform configuration.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] status\-page [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] terraform [ARGUMENTS...]
 .EE
-.SS \f[CR]status\-page list\f[R] subcommand
-List all status pages.
+.SS \f[CR]terraform generate\f[R] subcommand (aliases: \f[CR]gen\f[R])
+Generate Terraform configuration from workspace resources.
 .RS
 .PP
-openstatus status\-page list openstatus status\-page list \(enlimit 10
+openstatus terraform generate [\(enoutput\-dir ./openstatus\-terraform/]
 .RE
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] status\-page list [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] terraform generate [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(14.8n) lw(31.2n) lw(4.1n) cw(7.7n) cw(12.3n).
+lw(15.5n) lw(22.4n) lw(4.3n) cw(15.5n) cw(12.3n).
 T{
 Name
 T}@T{
@@ -2706,424 +3411,30 @@ OpenStatus API Access Token
 T}@T{
 string
 T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
-T}@T{
-Maximum number of pages to return (1\-100; all when omitted)
-T}@T{
-int
-T}@T{
-\f[CR]0\f[R]
 T}@T{
 \f[I]none\f[R]
 T}
-.TE
-.SS \f[CR]status\-page info\f[R] subcommand
-Get status page details.
-.RS
-.PP
-openstatus status\-page info  openstatus status\-page info 12345
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] status\-page info [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
 T{
-Name
+\f[CR]\-\-output\-dir=\(dq\&...\(dq\f[R] (\f[CR]\-o\f[R])
 T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
+Directory to write Terraform files into
 T}@T{
 string
 T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-.TE
-.SS \f[CR]notification\f[R] command (aliases: \f[CR]n\f[R])
-Manage notifications.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] notification [ARGUMENTS...]
-.EE
-.SS \f[CR]notification list\f[R] subcommand
-List all notifications.
-.RS
-.PP
-openstatus notification list openstatus notification list \(enlimit 10
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] notification list [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(14.0n) lw(33.3n) lw(3.9n) cw(7.2n) cw(11.6n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
-T}@T{
-Maximum number of notifications to return (1\-100; all when omitted)
-T}@T{
-int
-T}@T{
-\f[CR]0\f[R]
+\f[CR]\(dq./openstatus\-terraform/\(dq\f[R]
 T}@T{
 \f[I]none\f[R]
 T}
-.TE
-.SS \f[CR]notification info\f[R] subcommand
-Get notification details.
-.RS
-.PP
-openstatus notification info  openstatus notification info 12345
-.RE
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] notification info [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
 T{
-Name
+\f[CR]\-\-force\f[R] (\f[CR]\-f\f[R])
 T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-.TE
-.SS \f[CR]private\-locations\f[R] command (aliases: \f[CR]pl\f[R])
-Manage private locations.
-.PP
-Private locations are self\-hosted checker agents that run monitors from
-inside your own network.
-This command lists them, shows their details, and creates new ones.
-Public regions (Fly.io, Koyeb, Railway) are not listed here; they appear
-in `openstatus monitors info' and `openstatus check'.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] private\-locations [ARGUMENTS...]
-.EE
-.SS \f[CR]private\-locations list\f[R] subcommand
-List all private locations.
-.RS
-.PP
-openstatus private\-locations list openstatus pl list openstatus pl list
-\(enlimit 10
-.RE
-.PP
-List the private locations in your workspace, with the health of each
-agent and the number of monitors it runs.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] private\-locations list [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(13.6n) lw(34.3n) lw(3.8n) cw(7.0n) cw(11.3n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-limit=\(dq\&...\(dq\f[R]
-T}@T{
-Maximum number of private locations to return (1\-100; all when omitted)
-T}@T{
-int
-T}@T{
-\f[CR]0\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]private\-locations info\f[R] subcommand
-Get private location details.
-.RS
-.PP
-openstatus private\-locations info  openstatus pl info pl_1a2b3c
-openstatus pl info pl_1a2b3c \(enshow\-token
-.RE
-.PP
-Fetch a private location including the monitors it runs and its agent
-token.
-The token is masked unless \(enshow\-token is passed.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] private\-locations info [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(16.6n) lw(26.4n) lw(4.6n) cw(8.6n) cw(13.8n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-show\-token\f[R]
-T}@T{
-Reveal the agent token instead of masking it
+Overwrite existing files in \(enoutput\-dir
 T}@T{
 bool
 T}@T{
 \f[CR]false\f[R]
 T}@T{
 \f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]private\-locations create\f[R] subcommand
-Create a private location.
-.RS
-.PP
-openstatus private\-locations create \(enname office\-paris openstatus
-pl create \(enname office\-paris \(enmonitor\-ids 12345,12346 openstatus
-pl create \(enname office\-paris \(enmetadata env=prod \(enmetadata
-team=infra
-.RE
-.PP
-Create a private location and print its agent token.
-The token is shown in full because you need it to configure the agent;
-retrieve it later with `openstatus pl info \(enshow\-token'.
-Run without \(enname in an interactive terminal to be prompted,
-including a picker for the monitors to attach.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] private\-locations create [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(15.5n) lw(29.4n) lw(4.3n) cw(8.0n) cw(12.8n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-name=\(dq\&...\(dq\f[R]
-T}@T{
-Name of the private location
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-monitor\-ids=\(dq\&...\(dq\f[R]
-T}@T{
-Monitor IDs to attach, comma\-separated or repeated
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-metadata=\(dq\&...\(dq\f[R]
-T}@T{
-Key/value label, repeatable: \(enmetadata =
-T}@T{
-string
-T}@T{
-T}@T{
-\f[I]none\f[R]
-T}
-.TE
-.SS \f[CR]run\f[R] command (aliases: \f[CR]r\f[R])
-Run your uptime tests.
-.RS
-.PP
-openstatus run openstatus run \(enconfig custom\-config.yaml
-.RE
-.PP
-Run the uptime tests defined in the config.openstatus.yaml.
-The config file should be in the following format: tests: ids: \-
-monitor\-id\-1 \- monitor\-id\-2.
-.PP
-Usage:
-.IP
-.EX
-$ openstatus [GLOBAL FLAGS] run [COMMAND FLAGS] [ARGUMENTS...]
-.EE
-.PP
-The following flags are supported:
-.PP
-.TS
-tab(@);
-lw(17.2n) lw(17.2n) lw(4.7n) cw(16.6n) cw(14.2n).
-T{
-Name
-T}@T{
-Description
-T}@T{
-Type
-T}@T{
-Default value
-T}@T{
-Environment variables
-T}
-_
-T{
-\f[CR]\-\-config=\(dq\&...\(dq\f[R]
-T}@T{
-The configuration file
-T}@T{
-string
-T}@T{
-\f[CR]\(dqconfig.openstatus.yaml\(dq\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
-T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
 T}
 .TE
 .SS \f[CR]whoami\f[R] command (aliases: \f[CR]w\f[R])
@@ -3134,7 +3445,8 @@ openstatus whoami
 .RE
 .PP
 Get your current workspace information.
-Displays the workspace name, slug, and plan.
+Displays the workspace name, slug, plan, profile, auth source, and API
+URL.
 .PP
 Usage:
 .IP
@@ -3146,7 +3458,7 @@ The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(19.3n) lw(19.3n) lw(5.3n) cw(10.0n) cw(16.0n).
+lw(19.5n) lw(19.5n) lw(5.4n) cw(10.1n) cw(15.5n).
 T{
 Name
 T}@T{
@@ -3167,7 +3479,7 @@ T}@T{
 string
 T}@T{
 T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
+\f[I]none\f[R]
 T}
 .TE
 .SS \f[CR]login\f[R] command
@@ -3244,32 +3556,60 @@ Usage:
 .EX
 $ openstatus [GLOBAL FLAGS] logout [ARGUMENTS...]
 .EE
-.SS \f[CR]terraform\f[R] command (aliases: \f[CR]tf\f[R])
-Generate Terraform configuration.
+.SS \f[CR]profile\f[R] command (aliases: \f[CR]profiles\f[R], \f[CR]ctx\f[R])
+Manage workspace profiles.
+.PP
+Switch between multiple OpenStatus workspaces (e.g.\ prod and staging)
+or pass \(enprofile / \-p  on any command.
+Create a named profile with: openstatus \-p staging login.
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] terraform [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] profile [ARGUMENTS...]
 .EE
-.SS \f[CR]terraform generate\f[R] subcommand (aliases: \f[CR]gen\f[R])
-Generate Terraform configuration from workspace resources.
+.SS \f[CR]profile list\f[R] subcommand (aliases: \f[CR]ls\f[R])
+List configured workspace profiles.
 .RS
 .PP
-openstatus terraform generate [\(enoutput\-dir ./openstatus\-terraform/]
+openstatus profile list
 .RE
 .PP
 Usage:
 .IP
 .EX
-$ openstatus [GLOBAL FLAGS] terraform generate [COMMAND FLAGS] [ARGUMENTS...]
+$ openstatus [GLOBAL FLAGS] profile list [ARGUMENTS...]
+.EE
+.SS \f[CR]profile use\f[R] subcommand
+Switch the active workspace profile.
+.RS
+.PP
+openstatus profile use []
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] profile use [ARGUMENTS...]
+.EE
+.SS \f[CR]profile remove\f[R] subcommand (aliases: \f[CR]rm\f[R], \f[CR]delete\f[R])
+Remove a saved workspace profile.
+.RS
+.PP
+openstatus profile remove  [\-y]
+.RE
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] profile remove [COMMAND FLAGS] [ARGUMENTS...]
 .EE
 .PP
 The following flags are supported:
 .PP
 .TS
 tab(@);
-lw(15.4n) lw(22.3n) lw(4.2n) cw(15.4n) cw(12.7n).
+lw(13.0n) lw(21.2n) lw(4.9n) cw(12.2n) cw(18.7n).
 T{
 Name
 T}@T{
@@ -3283,30 +3623,9 @@ Environment variables
 T}
 _
 T{
-\f[CR]\-\-access\-token=\(dq\&...\(dq\f[R] (\f[CR]\-t\f[R])
+\f[CR]\-\-yes\f[R] (\f[CR]\-y\f[R])
 T}@T{
-OpenStatus API Access Token
-T}@T{
-string
-T}@T{
-T}@T{
-\f[CR]OPENSTATUS_API_TOKEN\f[R]
-T}
-T{
-\f[CR]\-\-output\-dir=\(dq\&...\(dq\f[R] (\f[CR]\-o\f[R])
-T}@T{
-Directory to write Terraform files into
-T}@T{
-string
-T}@T{
-\f[CR]\(dq./openstatus\-terraform/\(dq\f[R]
-T}@T{
-\f[I]none\f[R]
-T}
-T{
-\f[CR]\-\-force\f[R] (\f[CR]\-f\f[R])
-T}@T{
-Overwrite existing files in \(enoutput\-dir
+Skip confirmation prompt
 T}@T{
 bool
 T}@T{
@@ -3315,6 +3634,21 @@ T}@T{
 \f[I]none\f[R]
 T}
 .TE
+.SS \f[CR]open\f[R] command
+Open OpenStatus dashboard or docs in your browser.
+.RS
+.PP
+openstatus open [dashboard|docs]
+.RE
+.PP
+Launch the OpenStatus web dashboard (for the active profile workspace,
+if known) or documentation in your default browser.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] open [ARGUMENTS...]
+.EE
 .SS \f[CR]version\f[R] command
 Print the CLI version.
 .RS
@@ -3326,4 +3660,23 @@ Usage:
 .IP
 .EX
 $ openstatus [GLOBAL FLAGS] version [ARGUMENTS...]
+.EE
+.SS \f[CR]completion\f[R] command
+Generate shell completion script.
+.RS
+.PP
+openstatus completion <bash|zsh|fish|powershell>
+.RE
+.PP
+Output a shell completion script for bash, zsh, fish, or powershell.
+Setup: # Bash (\(ti/.bashrc) source <(openstatus completion bash) # Zsh
+(\(ti/.zshrc) source <(openstatus completion zsh) # Fish openstatus
+completion fish > \(ti/.config/fish/completions/openstatus.fish #
+PowerShell ($PROFILE) openstatus completion powershell | Out\-String |
+Invoke\-Expression.
+.PP
+Usage:
+.IP
+.EX
+$ openstatus [GLOBAL FLAGS] completion [ARGUMENTS...]
 .EE

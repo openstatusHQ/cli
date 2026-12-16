@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync/atomic"
 
+	"github.com/fatih/color"
 	clilib "github.com/urfave/cli/v3"
 )
 
@@ -80,13 +81,21 @@ func writeError(w io.Writer, e *Error) {
 		return
 	}
 	if msg := e.Error(); msg != "" {
-		fmt.Fprintln(w, msg)
+		if !color.NoColor {
+			fmt.Fprintln(w, color.New(color.FgRed, color.Bold).Sprint("✗ ")+color.RedString("%s", msg))
+		} else {
+			fmt.Fprintln(w, msg)
+		}
 	}
 	hint := e.Hint
 	if hint == "" && e.Kind == KindUsage {
 		hint = usageHint()
 	}
 	if hint != "" {
-		fmt.Fprintln(w, hint)
+		if !color.NoColor {
+			fmt.Fprintln(w, color.New(color.Faint).Sprint(hint))
+		} else {
+			fmt.Fprintln(w, hint)
+		}
 	}
 }

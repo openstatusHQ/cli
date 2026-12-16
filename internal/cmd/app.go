@@ -68,6 +68,12 @@ https://docs.openstatus.dev  |  https://github.com/openstatusHQ/cli/issues/new`,
 				Name:  "debug",
 				Usage: "Enable debug output",
 			},
+			&cli.StringFlag{
+				Name:    "access-token",
+				Usage:   "OpenStatus API Access Token",
+				Aliases: []string{"t"},
+				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
+			},
 		},
 		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
 			output.SetJSONOutput(cmd.Bool("json"))

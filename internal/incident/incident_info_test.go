@@ -151,7 +151,7 @@ func Test_InfoRows(t *testing.T) {
 			transitions = row[1]
 		}
 	}
-	if status != "resolved (closed)" || closed != "2026-10-16 12:00 UTC" || transitions != "none" {
+	if status != "● resolved (closed)" || closed != "2026-10-16 12:00 UTC" || transitions != "none" {
 		t.Errorf("status=%q closed=%q transitions=%q", status, closed, transitions)
 	}
 }

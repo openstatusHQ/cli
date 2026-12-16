@@ -134,8 +134,11 @@ func Test_ListIncidents(t *testing.T) {
 	t.Run("sends filters and renders table", func(t *testing.T) {
 		srv := newServer(http.StatusOK, listResponse)
 		var err error
+		var stderr string
 		out := captureStdout(t, func() {
-			err = incident.ListIncidentsWithHTTPClient(context.Background(), srv.client(), "token", incident.ListParams{Statuses: "resolved", Closed: true})
+			stderr = captureStderr(t, func() {
+				err = incident.ListIncidentsWithHTTPClient(context.Background(), srv.client(), "token", incident.ListParams{Statuses: "resolved", Closed: true})
+			})
 		})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -147,10 +150,13 @@ func Test_ListIncidents(t *testing.T) {
 		if !req.GetClosed() || len(req.GetStatuses()) != 1 {
 			t.Errorf("unexpected request %v", req)
 		}
-		for _, want := range []string{"Checkout 502", "resolved (closed)", "Jane", "123", "Login errors", "unassigned", "Showing 1-2 of 5"} {
+		for _, want := range []string{"Checkout 502", "resolved (closed)", "Jane", "123", "Login errors", "unassigned"} {
 			if !strings.Contains(out, want) {
 				t.Errorf("output missing %q:\n%s", want, out)
 			}
+		}
+		if !strings.Contains(stderr, "Showing 1-2 of 5") {
+			t.Errorf("stderr missing pagination hint:\n%s", stderr)
 		}
 	})
 

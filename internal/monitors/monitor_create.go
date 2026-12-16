@@ -179,6 +179,53 @@ func grpcMonitorToLocal(m *monitorv1.GRPCMonitor) (Monitor, error) {
 	}, nil
 }
 
+func dnsMonitorToLocal(m *monitorv1.DNSMonitor) (Monitor, error) {
+	id, err := strconv.Atoi(m.GetId())
+	if err != nil {
+		return Monitor{}, output.UsageErrorf("invalid monitor ID %q: %w", m.GetId(), err)
+	}
+	var assertions []Assertion
+	for _, a := range m.GetRecordAssertions() {
+		assertions = append(assertions, Assertion{
+			Type:    "record",
+			Compare: convertRecordComparator(a.GetComparator()),
+			Key:     a.GetRecord(),
+			Target:  a.GetTarget(),
+		})
+	}
+	return Monitor{
+		ID:                 id,
+		Name:               m.GetName(),
+		Description:        m.GetDescription(),
+		URL:                m.GetUri(),
+		Periodicity:        periodicityToString(m.GetPeriodicity()),
+		Regions:            regionsToStrings(m.GetRegions()),
+		PrivateLocationIDs: m.GetPrivateLocationIds(),
+		Active:             m.GetActive(),
+		Public:             m.GetPublic(),
+		Timeout:            int(m.GetTimeout()),
+		DegradedAfter:      int(m.GetDegradedAt()),
+		Assertions:         assertions,
+		Retry:              int(m.GetRetry()),
+		JobType:            "dns",
+	}, nil
+}
+
+func convertRecordComparator(c monitorv1.RecordComparator) string {
+	switch c {
+	case monitorv1.RecordComparator_RECORD_COMPARATOR_EQUAL:
+		return string(config.Eq)
+	case monitorv1.RecordComparator_RECORD_COMPARATOR_NOT_EQUAL:
+		return string(config.NotEq)
+	case monitorv1.RecordComparator_RECORD_COMPARATOR_CONTAINS:
+		return string(config.Contains)
+	case monitorv1.RecordComparator_RECORD_COMPARATOR_NOT_CONTAINS:
+		return string(config.NotContains)
+	default:
+		return string(config.Eq)
+	}
+}
+
 // heartbeatMonitorToLocal leaves out the ping URL: it works without
 // authentication, so it must not end up in terminal output or logs.
 func heartbeatMonitorToLocal(m *monitorv1.HeartbeatMonitor) (Monitor, error) {

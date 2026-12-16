@@ -59,8 +59,21 @@ func Bold(s string) string {
 	return color.New(color.Bold).Sprint(s)
 }
 
+func envForcesColor(key string) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	return v != "" && v != "0" && v != "false"
+}
+
 func InitColorSettings(noColorFlag bool) {
-	if noColorFlag || os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" || !IsTerminal() {
+	if noColorFlag || os.Getenv("NO_COLOR") != "" || os.Getenv("TERM") == "dumb" {
+		color.NoColor = true
+		return
+	}
+	if envForcesColor("FORCE_COLOR") || envForcesColor("CLICOLOR_FORCE") {
+		color.NoColor = false
+		return
+	}
+	if !IsTerminal() {
 		color.NoColor = true
 	}
 }

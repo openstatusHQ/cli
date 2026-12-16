@@ -28,10 +28,7 @@ func GetIncidentInfo(ctx context.Context, client incidentv1connect.IncidentServi
 		return output.PrintJSON(toDetailJSON(inc))
 	}
 
-	fmt.Println(output.Bold("Incident:"))
-	tbl := newBlueprintTable()
-	tbl.Bulk(infoRows(inc))
-	tbl.Render()
+	output.RenderKeyValue("Incident:", infoRows(inc))
 
 	printTimeline(inc.GetEvents())
 	return nil

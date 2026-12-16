@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
 	"sort"
 	"strings"
 
@@ -12,10 +11,6 @@ import (
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/private_location/v1/private_locationv1connect"
 	private_locationv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/private_location/v1"
 	"connectrpc.com/connect"
-	"github.com/fatih/color"
-	"github.com/olekukonko/tablewriter"
-	"github.com/olekukonko/tablewriter/renderer"
-	"github.com/olekukonko/tablewriter/tw"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -71,14 +66,7 @@ func statusToString(s private_locationv1.PrivateLocationStatus) string {
 }
 
 func colorizeStatus(status string) string {
-	switch status {
-	case "active":
-		return color.GreenString("● active")
-	case "error":
-		return color.RedString("● error")
-	default:
-		return "● unknown"
-	}
+	return output.StatusBadge(status)
 }
 
 // formatLastSeen renders an agent heartbeat timestamp. The API returns an empty string when the
@@ -197,33 +185,6 @@ func Refs(ids []string, refs map[string]Ref) []Ref {
 		out = append(out, Ref{ID: id})
 	}
 	return out
-}
-
-func newBlueprintTable() *tablewriter.Table {
-	return tablewriter.NewTable(os.Stdout,
-		tablewriter.WithRenderer(renderer.NewBlueprint()),
-		tablewriter.WithRendition(tw.Rendition{
-			Symbols: tw.NewSymbolCustom("custom").WithColumn("="),
-			Borders: tw.Border{
-				Top:    tw.Off,
-				Left:   tw.Off,
-				Right:  tw.Off,
-				Bottom: tw.Off,
-			},
-			Settings: tw.Settings{
-				Lines: tw.Lines{
-					ShowHeaderLine: tw.Off,
-					ShowFooterLine: tw.On,
-				},
-				Separators: tw.Separators{
-					BetweenRows:    tw.Off,
-					BetweenColumns: tw.On,
-				},
-			},
-		}),
-		tablewriter.WithRowAlignment(tw.AlignLeft),
-		tablewriter.WithHeaderAlignment(tw.AlignLeft),
-	)
 }
 
 // monitorNames returns an ID to name map for every monitor in the workspace.

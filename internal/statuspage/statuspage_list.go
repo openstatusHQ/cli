@@ -8,8 +8,6 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/status_page/v1/status_pagev1connect"
 	status_pagev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/status_page/v1"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -42,18 +40,19 @@ func ListStatusPages(ctx context.Context, client status_pagev1connect.StatusPage
 		return output.PrintJSON(entries)
 	}
 
-	if len(pages) == 0 {
-		if !output.IsQuiet() {
-			fmt.Println("No status pages found")
+	if output.IsQuiet() {
+		for _, p := range pages {
+			fmt.Println(p.GetId())
 		}
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
+	if len(pages) == 0 {
+		fmt.Println("No status pages found")
+		return nil
+	}
 
-	tbl := table.New("ID", "Title", "URL")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable("ID", "Title", "URL")
 
 	for _, p := range pages {
 		tbl.AddRow(
@@ -91,7 +90,6 @@ func GetStatusPageListCmd() *cli.Command {
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 			&cli.IntFlag{
 				Name:  "limit",

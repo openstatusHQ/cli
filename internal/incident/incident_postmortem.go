@@ -2,7 +2,6 @@ package incident
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -133,7 +132,7 @@ func ShowPostmortemWithHTTPClient(ctx context.Context, httpClient *http.Client, 
 
 func resolvePostmortemContent(file, content string, fileSet, contentSet bool, stdin io.Reader) (string, error) {
 	if fileSet == contentSet {
-		return "", errors.New("pass exactly one of --file or --content")
+		return "", output.UsageErrorf("pass exactly one of --file or --content")
 	}
 
 	text := content
@@ -160,7 +159,7 @@ func resolvePostmortemContent(file, content string, fileSet, contentSet bool, st
 		return "", output.UsageErrorf("postmortem content cannot be empty")
 	}
 	if utf8.RuneCountInString(text) > maxPostmortemLen {
-		return "", fmt.Errorf("postmortem is too long: maximum %d characters", maxPostmortemLen)
+		return "", output.UsageErrorf("postmortem is too long: maximum %d characters", maxPostmortemLen)
 	}
 	return text, nil
 }

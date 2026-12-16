@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"time"
 
@@ -15,15 +14,23 @@ func StartSpinner(message string) *Spinner {
 	if !IsStderrTerminal() || IsJSONOutput() || IsQuiet() {
 		return nil
 	}
-	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond)
+	s := spinner.New(spinner.CharSets[14], 100*time.Millisecond, spinner.WithWriter(os.Stderr))
 	s.Suffix = " " + message
 	s.Start()
 	return s
 }
 
-func StopSpinner(s *spinner.Spinner) {
+func UpdateSpinner(s *Spinner, message string) {
+	if s == nil {
+		return
+	}
+	s.Lock()
+	s.Suffix = " " + message
+	s.Unlock()
+}
+
+func StopSpinner(s *Spinner) {
 	if s != nil {
 		s.Stop()
-		fmt.Fprintln(os.Stderr)
 	}
 }

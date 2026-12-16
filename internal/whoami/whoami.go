@@ -60,7 +60,7 @@ func GetWhoamiCmd(ctx context.Context, httpClient *http.Client, apiKey string, s
 	whoami, err := Fetch(ctx, httpClient, apiKey)
 	output.StopSpinner(s)
 	if errors.Is(err, ErrUnauthorized) {
-		return fmt.Errorf("authentication failed. Run 'openstatus login', or check your API token via OPENSTATUS_API_TOKEN env var or --access-token flag")
+		return output.NewError(output.KindUnauthenticated, "authentication failed. Run 'openstatus login', or check your API token via OPENSTATUS_API_TOKEN env var or --access-token flag")
 	}
 	if err != nil {
 		return err
@@ -70,9 +70,11 @@ func GetWhoamiCmd(ctx context.Context, httpClient *http.Client, apiKey string, s
 		return output.PrintJSON(whoami)
 	}
 
-	fmt.Println("Name: ", whoami.Name)
-	fmt.Println("Slug: ", whoami.Slug)
-	fmt.Println("Plan: ", whoami.Plan)
+	output.RenderKeyValue("Workspace:", [][]string{
+		{"Name", whoami.Name},
+		{"Slug", whoami.Slug},
+		{"Plan", whoami.Plan},
+	})
 
 	return nil
 }
@@ -90,9 +92,6 @@ Displays the workspace name, slug, and plan.`,
 			if err != nil {
 				return err
 			}
-			if !output.IsQuiet() && !output.IsJSONOutput() {
-				fmt.Println("Your current workspace information")
-			}
 			s := output.StartSpinner("Fetching workspace info...")
 			err = GetWhoamiCmd(ctx, api.DefaultHTTPClient, apiKey, s)
 			if err != nil {
@@ -105,7 +104,6 @@ Displays the workspace name, slug, and plan.`,
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 		},
 	}

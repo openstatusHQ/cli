@@ -111,8 +111,6 @@ func GetMonitorResponseLogInfo(
 	}
 
 	// Section 1: Response Log
-	fmt.Println(output.Bold("Response Log:"))
-	tbl := newBlueprintTable()
 	data := [][]string{
 		{"ID", detailOut.ID},
 		{"Monitor ID", detailOut.MonitorID},
@@ -131,8 +129,7 @@ func GetMonitorResponseLogInfo(
 		}
 		data = append(data, []string{"Error", color.RedString(msg)})
 	}
-	tbl.Bulk(data)
-	tbl.Render()
+	output.RenderKeyValue("Response Log:", data)
 
 	// Section 2: Timing waterfall
 	if timing != nil {
@@ -144,8 +141,6 @@ func GetMonitorResponseLogInfo(
 	// Section 3: Response Headers
 	if len(detailOut.Headers) > 0 {
 		fmt.Println()
-		fmt.Println(output.Bold("Response Headers:"))
-		headerTable := newBlueprintTable()
 		keys := make([]string, 0, len(detailOut.Headers))
 		for k := range detailOut.Headers {
 			keys = append(keys, k)
@@ -155,8 +150,7 @@ func GetMonitorResponseLogInfo(
 		for _, k := range keys {
 			headerData = append(headerData, []string{k, detailOut.Headers[k]})
 		}
-		headerTable.Bulk(headerData)
-		headerTable.Render()
+		output.RenderKeyValue("Response Headers:", headerData)
 	}
 
 	// Section 4: Assertions
@@ -184,8 +178,7 @@ func renderTimingWaterfall(t *timingOutput) {
 	total := t.DNS + t.Connect + t.TLS + t.TTFB + t.Transfer
 	const maxBarWidth = 30
 
-	tbl := newBlueprintTable()
-	var data [][]string
+	var rows [][]string
 	for _, p := range phases {
 		bar := ""
 		if total > 0 && p.ms > 0 {
@@ -195,28 +188,28 @@ func renderTimingWaterfall(t *timingOutput) {
 			}
 			bar = color.CyanString(strings.Repeat("█", width))
 		}
-		data = append(data, []string{p.name, fmt.Sprintf("%d ms", p.ms), bar})
+		val := fmt.Sprintf("%6d ms", p.ms)
+		if bar != "" {
+			val += "  " + bar
+		}
+		rows = append(rows, []string{p.name, val})
 	}
-	data = append(data, []string{"─────", "─────────", ""})
-	data = append(data, []string{"Total", fmt.Sprintf("%d ms", total), ""})
-	tbl.Bulk(data)
-	tbl.Render()
+	rows = append(rows, []string{"Total", fmt.Sprintf("%6d ms", total)})
+	output.RenderKeyValue("", rows)
 }
 
 func renderAssertions(raw string) {
 	var assertions []Assertion
 	if err := json.Unmarshal([]byte(raw), &assertions); err == nil && len(assertions) > 0 {
-		tbl := newBlueprintTable()
 		var data [][]string
 		for _, a := range assertions {
-			row := []string{a.Type, a.Compare, fmt.Sprintf("%v", a.Target)}
+			val := fmt.Sprintf("%s %v", a.Compare, a.Target)
 			if a.Key != "" {
-				row = append(row, a.Key)
+				val = fmt.Sprintf("%s %s %v", a.Key, a.Compare, a.Target)
 			}
-			data = append(data, row)
+			data = append(data, []string{a.Type, val})
 		}
-		tbl.Bulk(data)
-		tbl.Render()
+		output.RenderKeyValue("", data)
 		return
 	}
 
@@ -249,7 +242,6 @@ func GetMonitorLogInfoCmd() *cli.Command {
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

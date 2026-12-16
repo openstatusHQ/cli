@@ -6,8 +6,6 @@ import (
 	"net/http"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/notification/v1/notificationv1connect"
-	"github.com/fatih/color"
-	"github.com/rodaine/table"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -46,18 +44,19 @@ func ListNotifications(ctx context.Context, client notificationv1connect.Notific
 		return output.PrintJSON(entries)
 	}
 
-	if len(notifications) == 0 {
-		if !output.IsQuiet() {
-			fmt.Println("No notifications found")
+	if output.IsQuiet() {
+		for _, n := range notifications {
+			fmt.Println(n.GetId())
 		}
 		return nil
 	}
 
-	headerFmt := color.New(color.FgGreen, color.Underline).SprintfFunc()
-	columnFmt := color.New(color.FgYellow).SprintfFunc()
+	if len(notifications) == 0 {
+		fmt.Println("No notifications found")
+		return nil
+	}
 
-	tbl := table.New("ID", "Name", "Provider", "Monitors")
-	tbl.WithHeaderFormatter(headerFmt).WithFirstColumnFormatter(columnFmt)
+	tbl := output.NewTable("ID", "Name", "Provider", "Monitors")
 
 	for _, n := range notifications {
 		tbl.AddRow(
@@ -88,7 +87,6 @@ func GetNotificationListCmd() *cli.Command {
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 			&cli.IntFlag{
 				Name:  "limit",

@@ -6,7 +6,6 @@ import (
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/status_report/v1/status_reportv1connect"
 	status_reportv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/status_report/v1"
 	"connectrpc.com/connect"
-	"github.com/fatih/color"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/api"
@@ -63,18 +62,7 @@ func statusToString(s status_reportv1.StatusReportStatus) string {
 }
 
 func statusColor(s string) string {
-	switch s {
-	case "investigating":
-		return color.RedString(s)
-	case "identified":
-		return color.YellowString(s)
-	case "monitoring":
-		return color.BlueString(s)
-	case "resolved":
-		return color.GreenString(s)
-	default:
-		return s
-	}
+	return output.StatusBadge(s)
 }
 
 func impactToSDK(s string) (status_reportv1.PageComponentImpact, error) {
@@ -109,18 +97,7 @@ func impactToString(i status_reportv1.PageComponentImpact) string {
 }
 
 func impactColor(s string) string {
-	switch s {
-	case "operational":
-		return color.GreenString(s)
-	case "degraded":
-		return color.YellowString(s)
-	case "partial_outage":
-		return color.MagentaString(s)
-	case "major_outage":
-		return color.RedString(s)
-	default:
-		return s
-	}
+	return output.StatusBadge(s)
 }
 
 func currentImpacts(updates []*status_reportv1.StatusReportUpdate) map[string]status_reportv1.PageComponentImpact {

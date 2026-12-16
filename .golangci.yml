@@ -23,8 +23,6 @@ linters:
   settings:
     errcheck:
       exclude-functions:
-        - (*github.com/olekukonko/tablewriter.Table).Bulk
-        - (*github.com/olekukonko/tablewriter.Table).Render
         - (*os/exec.Cmd).Wait
         - github.com/joho/godotenv.Load
     gocritic:

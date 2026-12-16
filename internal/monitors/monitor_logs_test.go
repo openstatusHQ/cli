@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/openstatusHQ/cli/internal/monitors"
 )
@@ -190,6 +192,75 @@ func Test_listMonitorResponseLogs(t *testing.T) {
 		err := monitors.ListMonitorResponseLogsWithHTTPClient(context.Background(), interceptor.GetHTTPClient(), "test-token", "", 0, 0, "", "")
 		if err == nil {
 			t.Error("Expected error for empty monitor ID, got nil")
+		}
+	})
+}
+
+func Test_FollowMonitorResponseLogs(t *testing.T) {
+	var calls atomic.Int32
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	interceptor := &interceptorHTTPClient{
+		f: func(req *http.Request) (*http.Response, error) {
+			n := calls.Add(1)
+			body := `{"logs":[{"id":"log-2","latency":40,"statusCode":200,"monitorId":"1","requestStatus":"HTTP_RESPONSE_LOG_REQUEST_STATUS_SUCCESS","region":"REGION_FLY_FRA","timestamp":"1715000010000"},{"id":"log-1","latency":50,"statusCode":200,"monitorId":"1","requestStatus":"HTTP_RESPONSE_LOG_REQUEST_STATUS_SUCCESS","region":"REGION_FLY_IAD","timestamp":"1715000000000"}]}`
+			if n >= 2 {
+				body = `{"logs":[{"id":"log-3","latency":25,"statusCode":200,"monitorId":"1","requestStatus":"HTTP_RESPONSE_LOG_REQUEST_STATUS_SUCCESS","region":"REGION_FLY_SIN","timestamp":"1715000020000"},{"id":"log-2","latency":40,"statusCode":200,"monitorId":"1","requestStatus":"HTTP_RESPONSE_LOG_REQUEST_STATUS_SUCCESS","region":"REGION_FLY_FRA","timestamp":"1715000010000"},{"id":"log-1","latency":50,"statusCode":200,"monitorId":"1","requestStatus":"HTTP_RESPONSE_LOG_REQUEST_STATUS_SUCCESS","region":"REGION_FLY_IAD","timestamp":"1715000000000"}]}`
+			}
+			if n >= 3 {
+				cancel()
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader(body)),
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+			}, nil
+		},
+	}
+
+	client := monitors.NewMonitorClientWithHTTPClient(interceptor.GetHTTPClient(), "test-token")
+	var out bytes.Buffer
+	err := monitors.FollowMonitorResponseLogs(ctx, client, "1", 25, "", 10*time.Millisecond, &out)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := out.String()
+	if strings.Count(got, "log-1") != 1 || strings.Count(got, "log-2") != 1 || strings.Count(got, "log-3") != 1 {
+		t.Errorf("expected each log ID exactly once, got:\n%s", got)
+	}
+
+	t.Run("empty first poll prints table header on first non-empty batch", func(t *testing.T) {
+		var calls2 atomic.Int32
+		ctx2, cancel2 := context.WithCancel(context.Background())
+		defer cancel2()
+
+		c := &interceptorHTTPClient{
+			f: func(req *http.Request) (*http.Response, error) {
+				n := calls2.Add(1)
+				body := `{"logs":[]}`
+				if n >= 2 {
+					body = `{"logs":[{"id":"log-9","latency":12,"statusCode":200,"monitorId":"1","requestStatus":"HTTP_RESPONSE_LOG_REQUEST_STATUS_SUCCESS","region":"REGION_FLY_FRA","timestamp":"1715000030000"}]}`
+				}
+				if n >= 3 {
+					cancel2()
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(body)),
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+				}, nil
+			},
+		}
+		client2 := monitors.NewMonitorClientWithHTTPClient(c.GetHTTPClient(), "test-token")
+		var buf bytes.Buffer
+		if err := monitors.FollowMonitorResponseLogs(ctx2, client2, "1", 25, "", 10*time.Millisecond, &buf); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		outStr := buf.String()
+		if !strings.Contains(outStr, "Waiting for response logs...") || !strings.Contains(outStr, "ID") || !strings.Contains(outStr, "log-9") {
+			t.Errorf("expected waiting message, table header, and log-9, got:\n%s", outStr)
 		}
 	})
 }

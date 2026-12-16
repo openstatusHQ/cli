@@ -14,13 +14,16 @@ import (
 	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/check"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/config"
 	"github.com/openstatusHQ/cli/internal/incident"
 	"github.com/openstatusHQ/cli/internal/login"
 	"github.com/openstatusHQ/cli/internal/maintenance"
 	"github.com/openstatusHQ/cli/internal/monitors"
 	"github.com/openstatusHQ/cli/internal/notification"
 	"github.com/openstatusHQ/cli/internal/privatelocation"
+	"github.com/openstatusHQ/cli/internal/profile"
 	"github.com/openstatusHQ/cli/internal/run"
+	"github.com/openstatusHQ/cli/internal/status"
 	"github.com/openstatusHQ/cli/internal/statuspage"
 	"github.com/openstatusHQ/cli/internal/statusreport"
 	"github.com/openstatusHQ/cli/internal/terraform"
@@ -75,17 +78,41 @@ https://docs.openstatus.dev  |  https://github.com/openstatusHQ/cli/issues/new`,
 				Aliases: []string{"t"},
 				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
+			&cli.StringFlag{
+				Name:    "profile",
+				Usage:   "Named workspace profile to use",
+				Aliases: []string{"p"},
+				Sources: cli.EnvVars("OPENSTATUS_PROFILE"),
+			},
 		},
 		Before: func(ctx context.Context, cmd *cli.Command) (context.Context, error) {
 			output.SetJSONOutput(cmd.Bool("json"))
 			output.SetQuietMode(cmd.Bool("quiet"))
 			output.SetDebugMode(cmd.Bool("debug"))
 			output.InitColorSettings(cmd.Bool("no-color"))
+			if prof := cmd.String("profile"); prof != "" {
+				if err := config.ValidateProfileName(prof); err != nil {
+					return ctx, output.UsageErrorf("%v", err)
+				}
+				config.SetActiveProfileOverride(prof)
+			} else {
+				config.SetActiveProfileOverride("")
+			}
+			if os.Getenv("OPENSTATUS_API_URL") == "" {
+				if active, err := config.ActiveProfile(); err == nil {
+					if meta, err := config.LoadProfileMeta(active); err == nil && meta != nil && meta.APIURL != "" {
+						if err := api.SetBaseURL(meta.APIURL); err != nil {
+							output.PrintWarning("ignoring invalid API URL in profile %q: %v", active, err)
+						}
+					}
+				}
+			}
 			return ctx, nil
 		},
 		CustomRootCommandHelpTemplate: rootHelpTemplate,
 		Commands: slices.Concat(
 			withCategory(categoryMonitor,
+				status.StatusCmd(),
 				monitors.MonitorsCmd(),
 				check.CheckCmd(),
 				run.RunCmd(),
@@ -107,6 +134,8 @@ https://docs.openstatus.dev  |  https://github.com/openstatusHQ/cli/issues/new`,
 				whoami.WhoamiCmd(),
 				login.LoginCmd(),
 				login.LogoutCmd(),
+				profile.ProfileCmd(),
+				openCmd(),
 			),
 			[]*cli.Command{
 				versionCmd(),

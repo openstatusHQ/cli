@@ -17,6 +17,7 @@ import (
 	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/whoami"
 	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
@@ -82,6 +83,10 @@ func buildComponents(components []*status_pagev1.PageComponent, groups []*status
 }
 
 func GetStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPageServiceClient, pageId string, s *output.Spinner) error {
+	return getStatusPageInfo(ctx, client, pageId, false, s)
+}
+
+func getStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPageServiceClient, pageId string, openWeb bool, s *output.Spinner) error {
 	if pageId == "" {
 		output.StopSpinner(s)
 		fmt.Fprintln(os.Stderr, "Usage: openstatus status-page info <page-id>")
@@ -103,7 +108,13 @@ func GetStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPa
 
 	pageURL := "https://" + page.GetSlug() + ".openstatus.dev"
 	if cd := page.GetCustomDomain(); cd != "" {
-		cd = strings.TrimPrefix(strings.TrimPrefix(cd, "https://"), "http://")
+		lower := strings.ToLower(cd)
+		switch {
+		case strings.HasPrefix(lower, "https://"):
+			cd = cd[len("https://"):]
+		case strings.HasPrefix(lower, "http://"):
+			cd = cd[len("http://"):]
+		}
 		pageURL = "https://" + cd
 	}
 
@@ -122,7 +133,13 @@ func GetStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPa
 			ContactURL:    page.GetContactUrl(),
 			Components:    comps,
 		}
-		return output.PrintJSON(detail)
+		if err := output.PrintJSON(detail); err != nil {
+			return err
+		}
+		if openWeb {
+			return whoami.OpenURL(pageURL)
+		}
+		return nil
 	}
 
 	data := [][]string{
@@ -168,6 +185,10 @@ func GetStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPa
 		compTbl.Print()
 	}
 
+	if openWeb {
+		return whoami.OpenURL(pageURL)
+	}
+
 	return nil
 }
 
@@ -187,6 +208,10 @@ func GetStatusPageInfoCmd() *cli.Command {
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
+			},
+			&cli.BoolFlag{
+				Name:  "web",
+				Usage: "Open the status page in your browser",
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
@@ -221,7 +246,7 @@ func GetStatusPageInfoCmd() *cli.Command {
 				}
 			}
 			s := output.StartSpinner("Fetching status page...")
-			err = GetStatusPageInfo(ctx, client, pageId, s)
+			err = getStatusPageInfo(ctx, client, pageId, cmd.Bool("web"), s)
 			if err != nil {
 				return err
 			}

@@ -44,6 +44,16 @@ func LoadBaseURL() error {
 	return nil
 }
 
+// SetBaseURL overrides BaseURL, APIBaseURL, and ConnectBaseURL after validating raw.
+func SetBaseURL(raw string) error {
+	base, err := resolveBaseURL(raw)
+	if err != nil {
+		return err
+	}
+	BaseURL, APIBaseURL, ConnectBaseURL = base, base+"/v1", base+"/rpc"
+	return nil
+}
+
 // resolveBaseURL also accepts a trailing /rpc, the form the Node SDK
 // documents for the same variable.
 func resolveBaseURL(v string) (string, error) {

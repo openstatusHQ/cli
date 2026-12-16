@@ -15,6 +15,7 @@ import (
 	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/whoami"
 	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
@@ -215,9 +216,13 @@ func GetStatusReportInfoCmd() *cli.Command {
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
 			},
+			&cli.BoolFlag{
+				Name:  "web",
+				Usage: "Open the status report in the OpenStatus dashboard",
+			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
+			apiKey, authSource, err := auth.ResolveAccessTokenWithSource(ctx, cmd)
 			if err != nil {
 				return err
 			}
@@ -247,6 +252,9 @@ func GetStatusReportInfoCmd() *cli.Command {
 			err = getStatusReportInfo(ctx, client, apiKey, reportId, s)
 			if err != nil {
 				return err
+			}
+			if cmd.Bool("web") {
+				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, authSource, "status-reports", reportId)
 			}
 			return nil
 		},

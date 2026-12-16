@@ -25,11 +25,11 @@ func Test_RootHelpGroupsCommandsByPillar(t *testing.T) {
 		heading  string
 		commands []string
 	}{
-		{"Monitor:", []string{"monitors, m", "check, c", "run, r", "private-locations, pl"}},
+		{"Monitor:", []string{"status, st", "monitors, m", "check, c", "run, r", "private-locations, pl"}},
 		{"Respond:", []string{"incident, inc, incidents", "notification, n"}},
 		{"Communicate:", []string{"status-page, sp", "status-report, sr", "maintenance, mt"}},
 		{"Infrastructure as Code:", []string{"terraform, tf"}},
-		{"Account:", []string{"whoami, w", "login", "logout"}},
+		{"Account:", []string{"whoami, w", "login", "logout", "profile, profiles, ctx", "open"}},
 		{"Other:", []string{"version", "completion", "help, h"}},
 	}
 

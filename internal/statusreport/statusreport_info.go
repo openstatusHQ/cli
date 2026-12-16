@@ -9,10 +9,12 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/status_report/v1/status_reportv1connect"
 	status_reportv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/status_report/v1"
+	"github.com/charmbracelet/huh"
 	"github.com/urfave/cli/v3"
 
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type statusReportDetail struct {
@@ -73,6 +75,10 @@ func toStatusReportDetail(report *status_reportv1.StatusReport, affected []strin
 }
 
 func GetStatusReportInfo(ctx context.Context, client status_reportv1connect.StatusReportServiceClient, reportId string, s *output.Spinner) error {
+	return getStatusReportInfo(ctx, client, "", reportId, s)
+}
+
+func getStatusReportInfo(ctx context.Context, client status_reportv1connect.StatusReportServiceClient, apiKey string, reportId string, s *output.Spinner) error {
 	if reportId == "" {
 		output.StopSpinner(s)
 		fmt.Fprintln(os.Stderr, "Usage: openstatus status-report info <report-id>")
@@ -98,12 +104,23 @@ func GetStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 		return output.PrintJSON(toStatusReportDetail(report, affected, current))
 	}
 
+	var componentNames map[string]string
+	if apiKey != "" && len(affected) > 0 {
+		componentNames = wizard.ResolveComponentNames(ctx, apiKey, affected)
+	}
+	compLabel := func(id string) string {
+		if name := componentNames[id]; name != "" {
+			return fmt.Sprintf("%s (%s)", name, id)
+		}
+		return id
+	}
+
 	data := [][]string{
 		{"ID", report.GetId()},
 		{"Title", report.GetTitle()},
 		{"Status", statusColor(statusToString(report.GetStatus()))},
-		{"Created", output.FormatTimestamp(report.GetCreatedAt())},
-		{"Updated", output.FormatTimestamp(report.GetUpdatedAt())},
+		{"Created", output.FormatHumanTimestamp(report.GetCreatedAt())},
+		{"Updated", output.FormatHumanTimestamp(report.GetUpdatedAt())},
 	}
 	if report.HasIncidentId() {
 		data = append(data, []string{"Incident", fmt.Sprintf("%s (openstatus inc info %s)", report.GetIncidentId(), report.GetIncidentId())})
@@ -112,7 +129,7 @@ func GetStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 	output.RenderKeyValue("Status Report:", data)
 
 	if len(affected) > 0 {
-		printAffectedSection(report, affected, current)
+		printAffectedSection(report, affected, current, compLabel)
 	}
 
 	updates := report.GetUpdates()
@@ -124,14 +141,14 @@ func GetStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 	fmt.Println(output.Bold("\nUpdate Timeline:"))
 	for _, u := range updates {
 		fmt.Printf("  %s  [%s]  %s\n",
-			output.FormatTimestamp(u.GetDate()),
+			output.FormatHumanTimestamp(u.GetDate()),
 			statusColor(statusToString(u.GetStatus())),
 			u.GetMessage(),
 		)
 		if len(u.GetComponentImpacts()) > 0 {
 			parts := make([]string, 0, len(u.GetComponentImpacts()))
 			for _, ci := range u.GetComponentImpacts() {
-				parts = append(parts, ci.GetPageComponentId()+"="+impactColor(impactToString(ci.GetImpact())))
+				parts = append(parts, compLabel(ci.GetPageComponentId())+"="+impactColor(impactToString(ci.GetImpact())))
 			}
 			fmt.Printf("    → %s\n", strings.Join(parts, ", "))
 		}
@@ -140,7 +157,7 @@ func GetStatusReportInfo(ctx context.Context, client status_reportv1connect.Stat
 	return nil
 }
 
-func printAffectedSection(report *status_reportv1.StatusReport, affected []string, current map[string]status_reportv1.PageComponentImpact) {
+func printAffectedSection(report *status_reportv1.StatusReport, affected []string, current map[string]status_reportv1.PageComponentImpact, compLabel func(string) string) {
 	fmt.Println(output.Bold("\nAffected:"))
 
 	priorPerComponent := make(map[string]status_reportv1.PageComponentImpact)
@@ -155,10 +172,10 @@ func printAffectedSection(report *status_reportv1.StatusReport, affected []strin
 		}
 	}
 
-	maxID := 0
+	maxLabel := 0
 	for _, id := range affected {
-		if len(id) > maxID {
-			maxID = len(id)
+		if l := output.VisibleWidth(compLabel(id)); l > maxLabel {
+			maxLabel = l
 		}
 	}
 
@@ -169,7 +186,8 @@ func printAffectedSection(report *status_reportv1.StatusReport, affected []strin
 		if token != "" {
 			display = impactColor(token)
 		}
-		line := fmt.Sprintf("  %-*s  %s", maxID, id, display)
+		label := compLabel(id)
+		line := fmt.Sprintf("  %-*s  %s", maxLabel, label, display)
 		if prior, ok := priorPerComponent[id]; ok {
 			line += "  ← was " + impactToString(prior)
 		}
@@ -201,9 +219,28 @@ func GetStatusReportInfoCmd() *cli.Command {
 				return err
 			}
 			reportId := cmd.Args().Get(0)
+			if reportId == "" && wizard.CanPrompt() {
+				rs := output.StartSpinner("Fetching status reports...")
+				reports, listErr := fetchStatusReports(ctx, apiKey)
+				output.StopSpinner(rs)
+				if listErr != nil {
+					return listErr
+				}
+				if len(reports) == 0 {
+					return output.NewError(output.KindNotFound, "no status reports found")
+				}
+				opts := make([]huh.Option[string], 0, len(reports))
+				for _, r := range reports {
+					opts = append(opts, huh.NewOption(fmt.Sprintf("%s (%s · %s)", r.GetTitle(), r.GetId(), statusToString(r.GetStatus())), r.GetId()))
+				}
+				reportId, err = wizard.PickOne("Select a status report", opts)
+				if err != nil {
+					return err
+				}
+			}
 			s := output.StartSpinner("Fetching status report...")
 			client := NewStatusReportClient(apiKey)
-			err = GetStatusReportInfo(ctx, client, reportId, s)
+			err = getStatusReportInfo(ctx, client, apiKey, reportId, s)
 			if err != nil {
 				return err
 			}

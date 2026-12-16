@@ -6,16 +6,22 @@ import (
 	"testing"
 )
 
-func TestValidateURL(t *testing.T) {
+func TestNormalizeURL(t *testing.T) {
 	t.Parallel()
-	good := []string{
-		"https://example.com",
-		"http://example.com:8080/path?query=1",
-		"https://api.example.com/v1/health",
+	good := map[string]string{
+		"https://example.com":              "https://example.com",
+		"http://example.com:8080/path?q=1": "http://example.com:8080/path?q=1",
+		"example.com":                      "https://example.com",
+		"api.example.com/v1/health":        "https://api.example.com/v1/health",
 	}
-	for _, u := range good {
-		if err := validateURL(u); err != nil {
-			t.Errorf("validateURL(%q) = %v, want nil", u, err)
+	for in, want := range good {
+		got, err := normalizeURL(in)
+		if err != nil {
+			t.Errorf("normalizeURL(%q) = %v, want nil", in, err)
+			continue
+		}
+		if got != want {
+			t.Errorf("normalizeURL(%q) = %q, want %q", in, got, want)
 		}
 	}
 	bad := []struct {
@@ -23,15 +29,14 @@ func TestValidateURL(t *testing.T) {
 		anyOf []string
 	}{
 		{"", []string{"missing scheme or host"}},
-		{"example.com", []string{"missing scheme or host"}},
 		{"://example.com", []string{"missing scheme or host", "missing protocol scheme"}},
 		{"ftp://host", []string{"only http and https"}},
 		{"ssh://host:22", []string{"only http and https"}},
 	}
 	for _, c := range bad {
-		err := validateURL(c.url)
+		_, err := normalizeURL(c.url)
 		if err == nil {
-			t.Errorf("validateURL(%q) = nil, want error", c.url)
+			t.Errorf("normalizeURL(%q) = nil, want error", c.url)
 			continue
 		}
 		var matched bool
@@ -42,8 +47,25 @@ func TestValidateURL(t *testing.T) {
 			}
 		}
 		if !matched {
-			t.Errorf("validateURL(%q) error = %q, want one of %v", c.url, err.Error(), c.anyOf)
+			t.Errorf("normalizeURL(%q) error = %q, want one of %v", c.url, err.Error(), c.anyOf)
 		}
+	}
+}
+
+func TestSortAndFilterResults(t *testing.T) {
+	t.Parallel()
+	in := []RegionResult{
+		{Region: "syd", State: "success", Status: 200, Latency: 310},
+		{Region: "fra", State: "success", Status: 200, Latency: 25},
+		{Region: "iad", State: "error", Status: 502, Latency: 0},
+	}
+	filtered := filterResults(in, parseRegionFilter([]string{"fra,iad"}))
+	if len(filtered) != 2 {
+		t.Fatalf("filtered len = %d, want 2", len(filtered))
+	}
+	sortResults(in, "latency")
+	if in[0].Region != "fra" || in[1].Region != "syd" || in[2].Region != "iad" {
+		t.Errorf("unexpected latency sort order: %+v", in)
 	}
 }
 

@@ -121,7 +121,7 @@ func GetIncidentInfoCmd() *cli.Command {
   openstatus inc info 42`,
 		Flags: []cli.Flag{accessTokenFlag()},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireID(cmd, infoUsage)
+			id, err := requireOrPickID(ctx, cmd, client, infoUsage)
 			if err != nil {
 				return err
 			}

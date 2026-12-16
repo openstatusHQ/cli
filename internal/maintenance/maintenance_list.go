@@ -84,8 +84,8 @@ func ListMaintenances(ctx context.Context, client maintenancev1connect.Maintenan
 			m.GetId(),
 			m.GetTitle(),
 			statusColor(timeWindowStatus(m.GetFrom(), m.GetTo())),
-			output.FormatTimestamp(m.GetFrom()),
-			output.FormatTimestamp(m.GetTo()),
+			output.FormatHumanTimestamp(m.GetFrom()),
+			output.FormatHumanTimestamp(m.GetTo()),
 		)
 	}
 

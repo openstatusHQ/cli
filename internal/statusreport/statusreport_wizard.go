@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 
@@ -37,6 +36,7 @@ type addUpdateInputs struct {
 	Message          string
 	ComponentImpacts map[string]string
 	priorImpacts     map[string]string
+	componentNames   map[string]string
 	Notify           bool
 	Confirmed        bool
 }
@@ -137,23 +137,30 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 	}
 
 	if inputs.PageID == "" {
-		pageOptions := make([]huh.Option[string], 0, len(pages))
-		for _, p := range pages {
-			label := p.GetTitle() + " (" + statuspage.StatusPageURL(p) + ")"
-			pageOptions = append(pageOptions, huh.NewOption(label, p.GetId()))
-		}
+		if len(pages) == 1 {
+			inputs.PageID = pages[0].GetId()
+			output.PrintHint("Using status page: %s (%s)", pages[0].GetTitle(), statuspage.StatusPageURL(pages[0]))
+		} else {
+			pageOptions := make([]huh.Option[string], 0, len(pages))
+			for _, p := range pages {
+				label := p.GetTitle() + " (" + statuspage.StatusPageURL(p) + ")"
+				pageOptions = append(pageOptions, huh.NewOption(label, p.GetId()))
+			}
 
-		form1 := huh.NewForm(
-			huh.NewGroup(
-				huh.NewSelect[string]().
-					Title("Status page").
-					Options(pageOptions...).
-					Value(&inputs.PageID),
-			),
-		).WithTheme(huh.ThemeBase())
+			form1 := huh.NewForm(
+				huh.NewGroup(
+					huh.NewSelect[string]().
+						Title("Status page").
+						Options(pageOptions...).
+						Filtering(true).
+						Height(12).
+						Value(&inputs.PageID),
+				),
+			).WithTheme(wizard.Theme())
 
-		if err := form1.Run(); err != nil {
-			return nil, wizard.HandleFormError(err)
+			if err := form1.Run(); err != nil {
+				return nil, wizard.HandleFormError(err)
+			}
 		}
 	}
 
@@ -196,9 +203,11 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 					huh.NewMultiSelect[string]().
 						Title("Components").
 						Options(compOptions...).
+						Filterable(true).
+						Height(10).
 						Value(&inputs.ComponentIDs),
 				),
-			).WithTheme(huh.ThemeBase())
+			).WithTheme(wizard.Theme())
 			if err := form2.Run(); err != nil {
 				return nil, wizard.HandleFormError(err)
 			}
@@ -295,15 +304,14 @@ func runCreateWizard(ctx context.Context, apiKey string, prefilled *createInputs
 				Title("Create this status report?").
 				Value(&inputs.Confirmed),
 		),
-	).WithTheme(huh.ThemeBase())
+	).WithTheme(wizard.Theme())
 
 	if err := form3.Run(); err != nil {
 		return nil, wizard.HandleFormError(err)
 	}
 
 	if !inputs.Confirmed {
-		fmt.Fprintln(os.Stderr, "Aborted.")
-		os.Exit(130)
+		return nil, output.NewError(output.KindCancelled, "Aborted.")
 	}
 
 	for id, ptr := range impactPickers {
@@ -341,9 +349,11 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 				huh.NewSelect[string]().
 					Title("Select a status report").
 					Options(reportOptions...).
+					Filtering(true).
+					Height(12).
 					Value(&inputs.ReportID),
 			),
-		).WithTheme(huh.ThemeBase())
+		).WithTheme(wizard.Theme())
 
 		if err := form1.Run(); err != nil {
 			return nil, wizard.HandleFormError(err)
@@ -371,13 +381,21 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 	}
 	report := detail.GetStatusReport()
 
+	affectedIDs := affectedOrder(report)
+	inputs.componentNames = wizard.ResolveComponentNames(ctx, apiKey, affectedIDs)
+
+	compLabel := func(id string) string {
+		if name := inputs.componentNames[id]; name != "" {
+			return fmt.Sprintf("%s (%s)", name, id)
+		}
+		return id
+	}
+
 	prior := currentImpacts(report.GetUpdates())
 	inputs.priorImpacts = make(map[string]string, len(prior))
 	for id, level := range prior {
 		inputs.priorImpacts[id] = impactToString(level)
 	}
-
-	affectedIDs := affectedOrder(report)
 
 	var selectedComponents []string
 	if len(affectedIDs) > 0 {
@@ -387,16 +405,18 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 			if v, ok := prior[id]; ok && v != status_reportv1.PageComponentImpact_PAGE_COMPONENT_IMPACT_UNSPECIFIED {
 				currentLabel = impactToString(v)
 			}
-			compOptions = append(compOptions, huh.NewOption(id+" (current: "+currentLabel+")", id))
+			compOptions = append(compOptions, huh.NewOption(compLabel(id)+" (current: "+currentLabel+")", id))
 		}
 		form2 := huh.NewForm(
 			huh.NewGroup(
 				huh.NewMultiSelect[string]().
 					Title("Components to re-impact (leave empty to skip)").
 					Options(compOptions...).
+					Filterable(true).
+					Height(10).
 					Value(&selectedComponents),
 			),
-		).WithTheme(huh.ThemeBase())
+		).WithTheme(wizard.Theme())
 		if err := form2.Run(); err != nil {
 			return nil, wizard.HandleFormError(err)
 		}
@@ -426,7 +446,7 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 	}
 
 	if inputs.Message == "" {
-		fields = append(fields, huh.NewInput().
+		fields = append(fields, huh.NewText().
 			Title("Message").
 			Validate(wizard.NotEmpty("message")).
 			Value(&inputs.Message))
@@ -437,7 +457,7 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 		current := inputs.ComponentImpacts[id]
 		impactPickers[id] = &current
 		fields = append(fields, huh.NewSelect[string]().
-			Title("Impact for "+id).
+			Title("Impact for "+compLabel(id)).
 			Options(impactSelectOptions()...).
 			Value(impactPickers[id]))
 	}
@@ -465,7 +485,7 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 					if impactPickers[id] != nil {
 						next = *impactPickers[id]
 					}
-					rows = append(rows, id+": "+prev+" → "+next)
+					rows = append(rows, compLabel(id)+": "+prev+" → "+next)
 				}
 				lines = append(lines, [2]string{"Impacts", strings.Join(rows, ", ")})
 			}
@@ -485,7 +505,7 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 				Title("Add this update?").
 				Value(&inputs.Confirmed),
 		),
-	).WithTheme(huh.ThemeBase())
+	).WithTheme(wizard.Theme())
 
 	if err := form3.Run(); err != nil {
 		return nil, wizard.HandleFormError(err)
@@ -496,8 +516,7 @@ func runAddUpdateWizard(ctx context.Context, apiKey string, prefilled *addUpdate
 	}
 
 	if !inputs.Confirmed {
-		fmt.Fprintln(os.Stderr, "Aborted.")
-		os.Exit(130)
+		return nil, output.NewError(output.KindCancelled, "Aborted.")
 	}
 
 	return &inputs, nil

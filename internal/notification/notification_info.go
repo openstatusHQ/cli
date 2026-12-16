@@ -9,10 +9,13 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/notification/v1/notificationv1connect"
 	notificationv1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/notification/v1"
+	"github.com/charmbracelet/huh"
 	"github.com/urfave/cli/v3"
 
+	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type notificationDetail struct {
@@ -214,8 +217,27 @@ func GetNotificationInfoCmd() *cli.Command {
 				return err
 			}
 			notificationId := cmd.Args().Get(0)
-			s := output.StartSpinner("Fetching notification...")
 			client := NewNotificationClient(apiKey)
+			if notificationId == "" && wizard.CanPrompt() {
+				ns := output.StartSpinner("Fetching notifications...")
+				items, listErr := api.ListAllNotifications(ctx, client)
+				output.StopSpinner(ns)
+				if listErr != nil {
+					return output.FormatError(listErr, "notification", "")
+				}
+				if len(items) == 0 {
+					return output.NewError(output.KindNotFound, "no notifications found")
+				}
+				opts := make([]huh.Option[string], 0, len(items))
+				for _, item := range items {
+					opts = append(opts, huh.NewOption(fmt.Sprintf("%s (%s · %s)", item.GetName(), item.GetId(), providerToString(item.GetProvider())), item.GetId()))
+				}
+				notificationId, err = wizard.PickOne("Select a notification channel", opts)
+				if err != nil {
+					return err
+				}
+			}
+			s := output.StartSpinner("Fetching notification...")
 			err = GetNotificationInfo(ctx, client, notificationId, s)
 			if err != nil {
 				return err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"time"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/maintenance/v1/maintenancev1connect"
 	maintenancev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/maintenance/v1"
@@ -68,11 +69,15 @@ func GetMaintenanceCreateCmd() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "from",
-				Usage: "Start time of the maintenance window (RFC 3339 format)",
+				Usage: "Start time (RFC 3339 or relative, e.g. now, +1h)",
 			},
 			&cli.StringFlag{
 				Name:  "to",
-				Usage: "End time of the maintenance window (RFC 3339 format)",
+				Usage: "End time (RFC 3339 or relative, e.g. +2h; mutually exclusive with --duration)",
+			},
+			&cli.StringFlag{
+				Name:  "duration",
+				Usage: "Maintenance duration from --from, e.g. 90m, 2h (mutually exclusive with --to)",
 			},
 			&cli.StringFlag{
 				Name:  "page-id",
@@ -93,6 +98,19 @@ func GetMaintenanceCreateCmd() *cli.Command {
 				return err
 			}
 
+			if cmd.IsSet("duration") && cmd.IsSet("to") {
+				return output.UsageErrorf("--to and --duration are mutually exclusive")
+			}
+
+			now := time.Now().UTC()
+			var dur time.Duration
+			if rawDur := cmd.String("duration"); rawDur != "" {
+				dur, err = output.ParseDuration(rawDur)
+				if err != nil {
+					return err
+				}
+			}
+
 			inputs := &createInputs{
 				PageID:  cmd.String("page-id"),
 				Title:   cmd.String("title"),
@@ -100,6 +118,26 @@ func GetMaintenanceCreateCmd() *cli.Command {
 				From:    cmd.String("from"),
 				To:      cmd.String("to"),
 				Notify:  cmd.Bool("notify"),
+			}
+			if inputs.From != "" {
+				fromTime, err := output.ParseRelativeOrRFC3339(inputs.From, now, false)
+				if err != nil {
+					return err
+				}
+				inputs.From = fromTime.Format(time.RFC3339)
+				if dur > 0 {
+					inputs.To = fromTime.Add(dur).Format(time.RFC3339)
+				}
+			} else if dur > 0 && inputs.To == "" {
+				inputs.From = now.Format(time.RFC3339)
+				inputs.To = now.Add(dur).Format(time.RFC3339)
+			}
+			if inputs.To != "" && dur == 0 {
+				toTime, err := output.ParseRelativeOrRFC3339(inputs.To, now, false)
+				if err != nil {
+					return err
+				}
+				inputs.To = toTime.Format(time.RFC3339)
 			}
 			if ids := cmd.String("component-ids"); ids != "" {
 				inputs.ComponentIDs = output.SplitList(ids)
@@ -133,6 +171,20 @@ func GetMaintenanceCreateCmd() *cli.Command {
 					return err
 				}
 			}
+
+			fromTime, err := output.ParseRelativeOrRFC3339(inputs.From, now, false)
+			if err != nil {
+				return err
+			}
+			toTime, err := output.ParseRelativeOrRFC3339(inputs.To, fromTime, false)
+			if err != nil {
+				return err
+			}
+			if !toTime.After(fromTime) {
+				return output.UsageErrorf("--to must be after --from")
+			}
+			inputs.From = fromTime.Format(time.RFC3339)
+			inputs.To = toTime.Format(time.RFC3339)
 
 			client := NewMaintenanceClient(apiKey)
 			s := output.StartSpinner("Creating maintenance...")

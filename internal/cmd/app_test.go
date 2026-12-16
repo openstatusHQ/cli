@@ -38,8 +38,8 @@ func Test_NewApp(t *testing.T) {
 	t.Run("Has expected commands", func(t *testing.T) {
 		app := cmd.NewApp()
 
-		if len(app.Commands) != 14 {
-			t.Errorf("Expected 14 commands, got %d", len(app.Commands))
+		if len(app.Commands) != 15 {
+			t.Errorf("Expected 15 commands, got %d", len(app.Commands))
 		}
 
 		expectedCommands := map[string]bool{
@@ -57,6 +57,7 @@ func Test_NewApp(t *testing.T) {
 			"logout":            false,
 			"terraform":         false,
 			"version":           false,
+			"completion":        false,
 		}
 
 		for _, subcmd := range app.Commands {
@@ -203,4 +204,31 @@ func Test_AccessTokenFlagPositions(t *testing.T) {
 			t.Errorf("resolved = %q, want %q", resolved, "env-tok")
 		}
 	})
+}
+
+func Test_CompletionCommand(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		shell string
+		want  string
+	}{
+		{"zsh", "#compdef openstatus"},
+		{"bash", "complete"},
+		{"fish", "complete"},
+		{"powershell", "Register-ArgumentCompleter"},
+	} {
+		t.Run(tc.shell, func(t *testing.T) {
+			app := cmd.NewApp()
+			var out bytes.Buffer
+			app.Writer = &out
+			app.ErrWriter = &bytes.Buffer{}
+			if err := app.Run(context.Background(), []string{"openstatus", "completion", tc.shell}); err != nil {
+				t.Fatalf("completion %s failed: %v", tc.shell, err)
+			}
+			if !bytes.Contains(out.Bytes(), []byte(tc.want)) {
+				t.Errorf("completion %s output missing %q:\n%s", tc.shell, tc.want, out.String())
+			}
+		})
+	}
 }

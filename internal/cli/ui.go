@@ -161,3 +161,15 @@ func PaginationHint(format string, args ...any) {
 	}
 	fmt.Fprintln(os.Stderr, msg)
 }
+
+// Hyperlink wraps label in an OSC 8 terminal hyperlink pointing to target
+// when stdout is a color-enabled terminal.
+func Hyperlink(target, label string) string {
+	if label == "" {
+		label = target
+	}
+	if target == "" || !IsTerminal() || color.NoColor {
+		return label
+	}
+	return fmt.Sprintf("\x1b]8;;%s\x1b\\%s\x1b]8;;\x1b\\", target, label)
+}

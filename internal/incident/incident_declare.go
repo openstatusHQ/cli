@@ -112,10 +112,11 @@ func buildDeclareRequest(p DeclareParams) (*incidentv1.DeclareIncidentRequest, e
 		req.SetCommanderEmail(p.Commander)
 	}
 	if p.StartedAt != "" {
-		if err := validateTimestamp("--started-at", p.StartedAt); err != nil {
+		startedAt, err := resolveTimestamp("--started-at", p.StartedAt)
+		if err != nil {
 			return nil, err
 		}
-		req.SetStartedAt(p.StartedAt)
+		req.SetStartedAt(startedAt)
 	}
 	if p.StatusReportID != "" {
 		req.SetStatusReportId(p.StatusReportID)
@@ -182,7 +183,7 @@ In scripts, pass every required flag.`,
 			},
 			&cli.StringFlag{
 				Name:  "started-at",
-				Usage: "When the impact began (RFC 3339, defaults to now)",
+				Usage: "When the impact began (RFC 3339 or relative, e.g. 30m, 2h, now)",
 			},
 			&cli.StringFlag{
 				Name:  "status-report-id",

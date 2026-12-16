@@ -16,6 +16,7 @@ import (
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
 	"github.com/openstatusHQ/cli/internal/privatelocation"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type MonitorInfoOutput struct {
@@ -364,7 +365,7 @@ func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string,
 			{"P99 Latency", fmt.Sprintf("%d ms", summaryResp.GetP99())},
 		}
 		if summaryResp.GetLastPingAt() != "" {
-			summaryData = append(summaryData, []string{"Last Ping", summaryResp.GetLastPingAt()})
+			summaryData = append(summaryData, []string{"Last Ping", output.FormatHumanTimestamp(summaryResp.GetLastPingAt())})
 		}
 		output.RenderKeyValue(fmt.Sprintf("Summary (%s):", timeRangeStr), summaryData)
 	}
@@ -435,7 +436,7 @@ func showHeartbeatMonitorInfo(ctx context.Context, client monitorv1connect.Monit
 
 	lastPing := "never"
 	if monitor.LastPingAt != "" {
-		lastPing = monitor.LastPingAt
+		lastPing = output.FormatHumanTimestamp(monitor.LastPingAt)
 		if monitor.LastPingKind != "" {
 			lastPing = fmt.Sprintf("%s (%s)", lastPing, monitor.LastPingKind)
 		}
@@ -487,7 +488,7 @@ func showHeartbeatMonitorInfo(ctx context.Context, client monitorv1connect.Monit
 func nextDueLabel(m Monitor) string {
 	switch {
 	case m.NextDueAt != "":
-		return m.NextDueAt
+		return output.FormatHumanTimestamp(m.NextDueAt)
 	case !m.Active:
 		return "paused"
 	default:
@@ -510,6 +511,12 @@ func GetMonitorInfoCmd() *cli.Command {
 				return err
 			}
 			monitorId := cmd.Args().Get(0)
+			if monitorId == "" && wizard.CanPrompt() {
+				monitorId, err = pickMonitorID(ctx, NewMonitorClient(apiKey), false)
+				if err != nil {
+					return err
+				}
+			}
 			timeRangeStr := cmd.String("time-range")
 			timeRange, err := parseTimeRange(timeRangeStr)
 			if err != nil {

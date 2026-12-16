@@ -25,14 +25,22 @@ var (
 	ConnectBaseURL = DefaultBaseURL + "/rpc"
 )
 
-// LoadBaseURL applies OPENSTATUS_API_URL. Call it after the .env file is
-// loaded so a value set there is honoured.
+// LoadBaseURL applies OPENSTATUS_API_URL and OPENSTATUS_CHECK_URL. Call it
+// after the .env file is loaded so values set there are honoured.
 func LoadBaseURL() error {
 	base, err := resolveBaseURL(os.Getenv("OPENSTATUS_API_URL"))
 	if err != nil {
 		return err
 	}
 	BaseURL, APIBaseURL, ConnectBaseURL = base, base+"/v1", base+"/rpc"
+
+	if rawCheck := strings.TrimSpace(os.Getenv("OPENSTATUS_CHECK_URL")); rawCheck != "" {
+		u, err := url.Parse(rawCheck)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("OPENSTATUS_CHECK_URL must be an http(s) URL, got %q", rawCheck)
+		}
+		PlayCheckerURL = rawCheck
+	}
 	return nil
 }
 
@@ -53,7 +61,7 @@ func resolveBaseURL(v string) (string, error) {
 // PlayCheckerURL is the public Speed Checker endpoint backing the `check`
 // command. The www. prefix is intentional: the bare openstatus.dev host
 // returns a 308 redirect that adds latency to every call.
-const PlayCheckerURL = "https://www.openstatus.dev/play/checker/api"
+var PlayCheckerURL = "https://www.openstatus.dev/play/checker/api"
 
 var DefaultHTTPClient = &http.Client{
 	Timeout:   30 * time.Second,

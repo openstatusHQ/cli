@@ -216,7 +216,7 @@ func Test_listHeartbeatPings_Output(t *testing.T) {
 			})
 		})
 
-		for _, want := range []string{"Time", "User-Agent", "2026-11-16T02:00:00Z", "● fail", "POST", "203.0.113.7", "curl/8.7", "● success", "GET"} {
+		for _, want := range []string{"Time", "User-Agent", "2026-11-16 02:00 UTC", "● fail", "POST", "203.0.113.7", "curl/8.7", "● success", "GET"} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("expected %q in output, got:\n%s", want, stdout)
 			}

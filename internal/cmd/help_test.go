@@ -30,7 +30,7 @@ func Test_RootHelpGroupsCommandsByPillar(t *testing.T) {
 		{"Communicate:", []string{"status-page, sp", "status-report, sr", "maintenance, mt"}},
 		{"Infrastructure as Code:", []string{"terraform, tf"}},
 		{"Account:", []string{"whoami, w", "login", "logout"}},
-		{"Other:", []string{"version", "help, h"}},
+		{"Other:", []string{"version", "completion", "help, h"}},
 	}
 
 	last := -1

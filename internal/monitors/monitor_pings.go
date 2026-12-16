@@ -14,6 +14,7 @@ import (
 
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type heartbeatPingEntry struct {
@@ -247,7 +248,7 @@ func ListHeartbeatPings(ctx context.Context, client monitorv1connect.MonitorServ
 
 	tbl := output.NewTableTo(os.Stdout, "Time", "Kind", "Method", "IP", "User-Agent")
 	for _, p := range result.Pings {
-		tbl.AddRow(p.Timestamp, colorizePingKind(p.Kind), p.Method, orDash(p.IP), orDash(p.UserAgent))
+		tbl.AddRow(output.FormatHumanTimestamp(p.Timestamp), colorizePingKind(p.Kind), p.Method, orDash(p.IP), orDash(p.UserAgent))
 	}
 	tbl.Print()
 
@@ -285,11 +286,11 @@ func GetMonitorPingsCmd() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:  "from",
-				Usage: "Start of time window (RFC 3339 format)",
+				Usage: "Start of time window (RFC 3339 or relative, e.g. 1h, 7d)",
 			},
 			&cli.StringFlag{
 				Name:  "to",
-				Usage: "End of time window (RFC 3339 format)",
+				Usage: "End of time window (RFC 3339 or relative, e.g. now, 10m)",
 			},
 			&cli.StringSliceFlag{
 				Name:  "kind",
@@ -306,6 +307,13 @@ func GetMonitorPingsCmd() *cli.Command {
 				return err
 			}
 			monitorId := cmd.Args().Get(0)
+			client := NewMonitorClient(apiKey)
+			if monitorId == "" && wizard.CanPrompt() {
+				monitorId, err = pickMonitorID(ctx, client, true)
+				if err != nil {
+					return err
+				}
+			}
 			opts := PingsOptions{
 				From:   cmd.String("from"),
 				To:     cmd.String("to"),
@@ -317,7 +325,7 @@ func GetMonitorPingsCmd() *cli.Command {
 				opts.Limit = &limit
 			}
 			s := output.StartSpinner("Fetching pings...")
-			return ListHeartbeatPings(ctx, NewMonitorClient(apiKey), monitorId, opts, s)
+			return ListHeartbeatPings(ctx, client, monitorId, opts, s)
 		},
 	}
 }

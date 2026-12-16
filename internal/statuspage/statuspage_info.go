@@ -11,10 +11,13 @@ import (
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/status_page/v1/status_pagev1connect"
 	status_pagev1 "buf.build/gen/go/openstatus/api/protocolbuffers/go/openstatus/status_page/v1"
+	"github.com/charmbracelet/huh"
 	"github.com/urfave/cli/v3"
 
+	"github.com/openstatusHQ/cli/internal/api"
 	"github.com/openstatusHQ/cli/internal/auth"
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 type statusPageDetail struct {
@@ -192,8 +195,32 @@ func GetStatusPageInfoCmd() *cli.Command {
 				return err
 			}
 			pageId := cmd.Args().Get(0)
-			s := output.StartSpinner("Fetching status page...")
 			client := NewStatusPageClient(apiKey)
+			if pageId == "" && wizard.CanPrompt() {
+				ps := output.StartSpinner("Fetching status pages...")
+				pages, listErr := api.ListAllStatusPages(ctx, client)
+				output.StopSpinner(ps)
+				if listErr != nil {
+					return output.FormatError(listErr, "status-page", "")
+				}
+				if len(pages) == 0 {
+					return output.NewError(output.KindNotFound, "no status pages found")
+				}
+				if len(pages) == 1 {
+					pageId = pages[0].GetId()
+					output.PrintHint("Using status page: %s", pages[0].GetTitle())
+				} else {
+					opts := make([]huh.Option[string], 0, len(pages))
+					for _, p := range pages {
+						opts = append(opts, huh.NewOption(fmt.Sprintf("%s (%s)", p.GetTitle(), p.GetId()), p.GetId()))
+					}
+					pageId, err = wizard.PickOne("Select a status page", opts)
+					if err != nil {
+						return err
+					}
+				}
+			}
+			s := output.StartSpinner("Fetching status page...")
 			err = GetStatusPageInfo(ctx, client, pageId, s)
 			if err != nil {
 				return err

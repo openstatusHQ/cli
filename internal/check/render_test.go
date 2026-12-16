@@ -116,6 +116,9 @@ func TestComputeSummary_AllSuccess(t *testing.T) {
 	if s.MeanLatency != 60 {
 		t.Errorf("mean = %d, want 60", s.MeanLatency)
 	}
+	if s.P50Latency != 60 || s.P95Latency != 60 {
+		t.Errorf("p50/p95 = %d/%d, want 60/60", s.P50Latency, s.P95Latency)
+	}
 	if s.Fastest == nil || s.Fastest.Region != "fra" || s.Fastest.Latency != 30 {
 		t.Errorf("fastest = %+v, want fra/30", s.Fastest)
 	}

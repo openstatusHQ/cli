@@ -40,3 +40,36 @@ func FetchPageComponents(ctx context.Context, apiKey string, pageID string) ([]*
 	}
 	return resp.GetComponents(), resp.GetGroups(), nil
 }
+
+// ResolveComponentNames maps page component IDs to human-readable names across
+// the workspace's status pages. Lookups are best-effort and return partial
+// results on error.
+func ResolveComponentNames(ctx context.Context, apiKey string, componentIDs []string) map[string]string {
+	if apiKey == "" || len(componentIDs) == 0 {
+		return nil
+	}
+	wanted := make(map[string]bool, len(componentIDs))
+	for _, id := range componentIDs {
+		wanted[id] = true
+	}
+	pages, err := FetchStatusPages(ctx, apiKey)
+	if err != nil {
+		return nil
+	}
+	names := make(map[string]string, len(componentIDs))
+	for _, p := range pages {
+		comps, _, err := FetchPageComponents(ctx, apiKey, p.GetId())
+		if err != nil {
+			continue
+		}
+		for _, c := range comps {
+			if wanted[c.GetId()] {
+				names[c.GetId()] = c.GetName()
+			}
+		}
+		if len(names) >= len(wanted) {
+			break
+		}
+	}
+	return names
+}

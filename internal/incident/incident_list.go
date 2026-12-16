@@ -118,7 +118,7 @@ func ListIncidents(ctx context.Context, client incidentv1connect.IncidentService
 			severityColor(severityToString(inc.GetSeverity())),
 			displayStatus(inc.GetStatus(), inc.GetClosedAt()),
 			shortUser(inc.GetCommander()),
-			output.FormatTimestamp(inc.GetDeclaredAt()),
+			output.FormatHumanTimestamp(inc.GetDeclaredAt()),
 			report,
 		)
 	}

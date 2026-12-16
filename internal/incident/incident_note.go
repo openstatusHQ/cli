@@ -12,6 +12,7 @@ import (
 	"github.com/urfave/cli/v3"
 
 	output "github.com/openstatusHQ/cli/internal/cli"
+	"github.com/openstatusHQ/cli/internal/wizard"
 )
 
 const noteUsage = "openstatus incident note <incident-id> --message <text|->"
@@ -73,16 +74,29 @@ func GetIncidentNoteCmd() *cli.Command {
 			},
 		},
 		Action: withClient(func(ctx context.Context, cmd *cli.Command, client incidentv1connect.IncidentServiceClient) error {
-			id, err := requireID(cmd, noteUsage)
+			id, err := requireOrPickID(ctx, cmd, client, noteUsage)
 			if err != nil {
 				return err
 			}
+			var message string
 			if cmd.String("message") == "" {
-				return output.UsageErrorf("missing required flags: --message")
-			}
-			message, err := readTextArg(cmd.String("message"), os.Stdin)
-			if err != nil {
-				return err
+				if !wizard.CanPrompt() {
+					return output.UsageErrorf("missing required flags: --message")
+				}
+				edited, editErr := output.EditInEditor("\n# Enter incident note (lines starting with # are ignored)\n", ".md")
+				if editErr != nil {
+					return editErr
+				}
+				message = output.StripEditorComments(edited)
+				if message == "" {
+					output.PrintHint("Empty note, aborted.")
+					return nil
+				}
+			} else {
+				message, err = readTextArg(cmd.String("message"), os.Stdin)
+				if err != nil {
+					return err
+				}
 			}
 
 			s := output.StartSpinner("Adding note...")

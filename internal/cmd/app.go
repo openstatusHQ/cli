@@ -30,9 +30,10 @@ import (
 
 func NewApp() *cli.Command {
 	app := &cli.Command{
-		Name:                  "openstatus",
-		Suggest:               true,
-		EnableShellCompletion: true,
+		Name:                       "openstatus",
+		Suggest:                    true,
+		EnableShellCompletion:      true,
+		ShellCompletionCommandName: internalCompletionCmdName,
 		Usage:                 "Monitor your services, respond to incidents, and keep your users informed",
 		Description: `OpenStatus CLI brings the whole incident lifecycle to your terminal:
 
@@ -109,10 +110,12 @@ https://docs.openstatus.dev  |  https://github.com/openstatusHQ/cli/issues/new`,
 			),
 			[]*cli.Command{
 				versionCmd(),
+				completionCmd(),
 			},
 		),
 	}
 	handleUsage([]*cli.Command{app})
+	attachEnumCompletions(app.Commands)
 	trackInvocation(app.Commands)
 	return app
 }

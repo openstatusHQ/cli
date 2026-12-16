@@ -61,7 +61,7 @@ func Test_getMonitorInfo_Heartbeat(t *testing.T) {
 			}
 		})
 
-		for _, want := range []string{"Nightly backup", "heartbeat", "● error", "1d", "30m", "2026-11-05T02:00:00.000Z (fail)", "Next Due", "2026-11-06T02:30:00.000Z", "Summary (7d)", "Successful Pings", "Failed Pings", "Run with --show-ping-url to reveal the ping URL."} {
+		for _, want := range []string{"Nightly backup", "heartbeat", "● error", "1d", "30m", "2026-11-05 02:00 UTC (fail)", "Next Due", "2026-11-06 02:30 UTC", "Summary (7d)", "Successful Pings", "Failed Pings", "Run with --show-ping-url to reveal the ping URL."} {
 			if !strings.Contains(out, want) {
 				t.Errorf("expected %q in output, got:\n%s", want, out)
 			}

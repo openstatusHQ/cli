@@ -134,4 +134,73 @@ func Test_AccessTokenFlagPositions(t *testing.T) {
 			t.Errorf("resolved = %q, want %q", resolved, "sub-tok")
 		}
 	})
+
+	t.Run("root flag overrides OPENSTATUS_API_TOKEN env var", func(t *testing.T) {
+		t.Setenv("OPENSTATUS_API_TOKEN", "env-tok")
+		app := cmd.NewApp()
+		app.Writer = &bytes.Buffer{}
+		app.ErrWriter = &bytes.Buffer{}
+		var resolved string
+		for _, c := range app.Commands {
+			if c.Name == "whoami" {
+				c.Action = func(ctx context.Context, sub *cli.Command) error {
+					var err error
+					resolved, err = auth.ResolveAccessToken(ctx, sub)
+					return err
+				}
+			}
+		}
+		if err := app.Run(context.Background(), []string{"openstatus", "-t", "root-tok", "whoami"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if resolved != "root-tok" {
+			t.Errorf("resolved = %q, want %q", resolved, "root-tok")
+		}
+	})
+
+	t.Run("subcommand flag overrides OPENSTATUS_API_TOKEN env var", func(t *testing.T) {
+		t.Setenv("OPENSTATUS_API_TOKEN", "env-tok")
+		app := cmd.NewApp()
+		app.Writer = &bytes.Buffer{}
+		app.ErrWriter = &bytes.Buffer{}
+		var resolved string
+		for _, c := range app.Commands {
+			if c.Name == "whoami" {
+				c.Action = func(ctx context.Context, sub *cli.Command) error {
+					var err error
+					resolved, err = auth.ResolveAccessToken(ctx, sub)
+					return err
+				}
+			}
+		}
+		if err := app.Run(context.Background(), []string{"openstatus", "whoami", "-t", "sub-tok"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if resolved != "sub-tok" {
+			t.Errorf("resolved = %q, want %q", resolved, "sub-tok")
+		}
+	})
+
+	t.Run("falls back to OPENSTATUS_API_TOKEN when neither flag is passed", func(t *testing.T) {
+		t.Setenv("OPENSTATUS_API_TOKEN", "env-tok")
+		app := cmd.NewApp()
+		app.Writer = &bytes.Buffer{}
+		app.ErrWriter = &bytes.Buffer{}
+		var resolved string
+		for _, c := range app.Commands {
+			if c.Name == "whoami" {
+				c.Action = func(ctx context.Context, sub *cli.Command) error {
+					var err error
+					resolved, err = auth.ResolveAccessToken(ctx, sub)
+					return err
+				}
+			}
+		}
+		if err := app.Run(context.Background(), []string{"openstatus", "whoami"}); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if resolved != "env-tok" {
+			t.Errorf("resolved = %q, want %q", resolved, "env-tok")
+		}
+	})
 }

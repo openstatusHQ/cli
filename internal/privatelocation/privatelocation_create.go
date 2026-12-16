@@ -192,7 +192,6 @@ picker for the monitors to attach.`,
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 			&cli.StringFlag{
 				Name:  "name",

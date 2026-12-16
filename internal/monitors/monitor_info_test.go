@@ -309,25 +309,6 @@ func Test_getMonitorInfo(t *testing.T) {
 		}
 	})
 
-	t.Run("Should work with DNS monitor", func(t *testing.T) {
-		interceptor := monitorInfoInterceptor([]routeEntry{
-			{"GetMonitor", `{"monitor":{"dns":{"id":"5001","name":"Apex DNS","uri":"example.com","periodicity":"PERIODICITY_5M","regions":["REGION_FLY_IAD"],"active":true,"public":true,"timeout":10000,"recordAssertions":[{"record":"A","target":"76.76.21.21","comparator":"RECORD_COMPARATOR_EQUAL"}]}}}`},
-			{"GetMonitorStatus", `{"id":"5001","regions":[{"region":"REGION_FLY_IAD","status":"MONITOR_STATUS_ACTIVE"}]}`},
-			{"GetMonitorSummary", `{"id":"5001","totalSuccessful":"100","totalDegraded":"0","totalFailed":"0","p50":"12","p75":"15","p90":"20","p95":"25","p99":"30","timeRange":"TIME_RANGE_1D"}`},
-		})
-
-		out := captureStdout(t, func() {
-			if err := monitors.GetMonitorInfo(context.Background(), interceptor.GetHTTPClient(), "test", "5001", monitorv1.TimeRange_TIME_RANGE_1D, "1d", false, nil); err != nil {
-				t.Fatalf("Expected no error, got %v", err)
-			}
-		})
-		for _, want := range []string{"Apex DNS", "example.com", "dns", "76.76.21.21"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("expected %q in DNS monitor output:\n%s", want, out)
-			}
-		}
-	})
-
 	t.Run("Should work with TCP monitor and degradedAt", func(t *testing.T) {
 		interceptor := monitorInfoInterceptor([]routeEntry{
 			{"GetMonitor", `{"monitor":{"tcp":{"id":"3001","name":"TCP Check","description":"tcp test","uri":"example.com:443","periodicity":"PERIODICITY_5M","regions":["REGION_FLY_IAD"],"active":true,"public":false,"timeout":10000,"degradedAt":"5000"}}}`},
@@ -361,25 +342,6 @@ func Test_getMonitorInfo(t *testing.T) {
 		err := monitors.GetMonitorInfo(context.Background(), interceptor.GetHTTPClient(), "test", "4001", monitorv1.TimeRange_TIME_RANGE_1D, "1d", false, nil)
 		if err != nil {
 			t.Errorf("Expected no error, got %v", err)
-		}
-	})
-
-	t.Run("Should work with DNS monitor", func(t *testing.T) {
-		interceptor := monitorInfoInterceptor([]routeEntry{
-			{"GetMonitor", `{"monitor":{"dns":{"id":"5001","name":"Apex DNS","uri":"example.com","periodicity":"PERIODICITY_5M","regions":["REGION_FLY_IAD"],"active":true,"public":true,"timeout":10000,"recordAssertions":[{"record":"A","target":"76.76.21.21","comparator":"RECORD_COMPARATOR_EQUAL"}]}}}`},
-			{"GetMonitorStatus", `{"id":"5001","regions":[{"region":"REGION_FLY_IAD","status":"MONITOR_STATUS_ACTIVE"}]}`},
-			{"GetMonitorSummary", `{"id":"5001","totalSuccessful":"100","totalDegraded":"0","totalFailed":"0","p50":"12","p75":"15","p90":"20","p95":"25","p99":"30","timeRange":"TIME_RANGE_1D"}`},
-		})
-
-		out := captureStdout(t, func() {
-			if err := monitors.GetMonitorInfo(context.Background(), interceptor.GetHTTPClient(), "test", "5001", monitorv1.TimeRange_TIME_RANGE_1D, "1d", false, nil); err != nil {
-				t.Fatalf("Expected no error, got %v", err)
-			}
-		})
-		for _, want := range []string{"Apex DNS", "example.com", "dns", "76.76.21.21"} {
-			if !strings.Contains(out, want) {
-				t.Errorf("expected %q in DNS monitor output:\n%s", want, out)
-			}
 		}
 	})
 
@@ -460,4 +422,24 @@ func Test_getMonitorInfo(t *testing.T) {
 			t.Errorf("Expected no error (graceful degradation), got %v", err)
 		}
 	})
+}
+
+// Not parallel: redirects process-wide os.Stdout.
+func Test_getMonitorInfo_DNS(t *testing.T) {
+	interceptor := monitorInfoInterceptor([]routeEntry{
+		{"GetMonitor", `{"monitor":{"dns":{"id":"5001","name":"Apex DNS","uri":"example.com","periodicity":"PERIODICITY_5M","regions":["REGION_FLY_IAD"],"active":true,"public":true,"timeout":10000,"recordAssertions":[{"record":"A","target":"76.76.21.21","comparator":"RECORD_COMPARATOR_EQUAL"}]}}}`},
+		{"GetMonitorStatus", `{"id":"5001","regions":[{"region":"REGION_FLY_IAD","status":"MONITOR_STATUS_ACTIVE"}]}`},
+		{"GetMonitorSummary", `{"id":"5001","totalSuccessful":"100","totalDegraded":"0","totalFailed":"0","p50":"12","p75":"15","p90":"20","p95":"25","p99":"30","timeRange":"TIME_RANGE_1D"}`},
+	})
+
+	out := captureStdout(t, func() {
+		if err := monitors.GetMonitorInfo(context.Background(), interceptor.GetHTTPClient(), "test", "5001", monitorv1.TimeRange_TIME_RANGE_1D, "1d", false, nil); err != nil {
+			t.Fatalf("Expected no error, got %v", err)
+		}
+	})
+	for _, want := range []string{"Apex DNS", "example.com", "dns", "76.76.21.21"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("expected %q in DNS monitor output:\n%s", want, out)
+		}
+	}
 }

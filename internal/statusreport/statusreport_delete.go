@@ -48,7 +48,6 @@ func GetStatusReportDeleteCmd() *cli.Command {
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 			&cli.BoolFlag{
 				Name:    "auto-accept",

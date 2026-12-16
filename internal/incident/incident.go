@@ -402,7 +402,6 @@ func accessTokenFlag() cli.Flag {
 		Name:    "access-token",
 		Usage:   "OpenStatus API Access Token",
 		Aliases: []string{"t"},
-		Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 	}
 }
 

@@ -57,7 +57,7 @@ func parseKindFilter(raw []string) (map[string]bool, error) {
 		}
 	}
 	if len(allowed) == 0 {
-		return nil, nil
+		return nil, output.UsageErrorf("invalid --kind: must be one of http, tcp, dns, icmp, grpc, heartbeat")
 	}
 	return allowed, nil
 }
@@ -79,7 +79,7 @@ func ListMonitorsWithOptions(ctx context.Context, client monitorv1connect.Monito
 		return output.FormatError(err, "monitors", "")
 	}
 
-	var entries []monitorListEntry
+	entries := make([]monitorListEntry, 0)
 
 	for _, monitor := range resp.GetHttpMonitors() {
 		if monitor.GetActive() || opts.ShowAll {
@@ -168,6 +168,13 @@ func ListMonitorsWithOptions(ctx context.Context, client monitorv1connect.Monito
 		})
 	}
 
+	if output.IsQuiet() && !output.IsJSONOutput() {
+		for _, e := range entries {
+			fmt.Println(e.ID)
+		}
+		return nil
+	}
+
 	// The private-location column is only rendered when something is attached, so workspaces
 	// without the feature keep the original four-column output and pay for no extra request.
 	var allIDs []string
@@ -195,13 +202,6 @@ func ListMonitorsWithOptions(ctx context.Context, client monitorv1connect.Monito
 
 	if output.IsJSONOutput() {
 		return output.PrintJSON(entries)
-	}
-
-	if output.IsQuiet() {
-		for _, e := range entries {
-			fmt.Println(e.ID)
-		}
-		return nil
 	}
 
 	if len(entries) == 0 {
@@ -279,7 +279,6 @@ It displays the ID, name, URL, and kind of each monitor.`,
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {

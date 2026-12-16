@@ -93,3 +93,35 @@ func Test_NewTableTo_ANSIAlignment(t *testing.T) {
 		t.Errorf("column alignment mismatch: row1 width=%d, row2 width=%d\n%s", w1, w2, buf.String())
 	}
 }
+
+func Test_InitColorSettings(t *testing.T) {
+	prev := color.NoColor
+	t.Cleanup(func() { color.NoColor = prev })
+
+	cases := []struct {
+		name       string
+		noColorFlg bool
+		env        map[string]string
+		wantNoClr  bool
+	}{
+		{"FORCE_COLOR=1 forces color on", false, map[string]string{"FORCE_COLOR": "1"}, false},
+		{"FORCE_COLOR=0 does not force color", false, map[string]string{"FORCE_COLOR": "0"}, true},
+		{"FORCE_COLOR=false does not force color", false, map[string]string{"FORCE_COLOR": "false"}, true},
+		{"CLICOLOR_FORCE=0 does not force color", false, map[string]string{"CLICOLOR_FORCE": "0"}, true},
+		{"NO_COLOR overrides FORCE_COLOR", false, map[string]string{"NO_COLOR": "1", "FORCE_COLOR": "1"}, true},
+		{"flag overrides FORCE_COLOR", true, map[string]string{"FORCE_COLOR": "1"}, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("NO_COLOR", tc.env["NO_COLOR"])
+			t.Setenv("FORCE_COLOR", tc.env["FORCE_COLOR"])
+			t.Setenv("CLICOLOR_FORCE", tc.env["CLICOLOR_FORCE"])
+			t.Setenv("TERM", "xterm-256color")
+			color.NoColor = true
+			cli.InitColorSettings(tc.noColorFlg)
+			if color.NoColor != tc.wantNoClr {
+				t.Errorf("color.NoColor = %t, want %t", color.NoColor, tc.wantNoClr)
+			}
+		})
+	}
+}

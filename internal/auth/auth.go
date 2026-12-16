@@ -27,6 +27,9 @@ func ResolveToken(ctx context.Context, flagValue string) (string, error) {
 	if flagValue != "" {
 		return flagValue, nil
 	}
+	if env := os.Getenv("OPENSTATUS_API_TOKEN"); env != "" {
+		return env, nil
+	}
 
 	creds, err := LoadOAuth()
 	if err != nil {

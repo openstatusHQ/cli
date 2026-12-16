@@ -133,10 +133,10 @@ func deriveGlobalStatus(regions []*monitorv1.RegionStatus) string {
 }
 
 func GetMonitorInfo(ctx context.Context, httpClient *http.Client, apiKey string, monitorId string, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool, s *output.Spinner) error {
-	return getMonitorInfoTo(os.Stdout, ctx, httpClient, apiKey, monitorId, timeRange, timeRangeStr, showPingURL, s)
+	return getMonitorInfoTo(ctx, os.Stdout, httpClient, apiKey, monitorId, timeRange, timeRangeStr, showPingURL, s)
 }
 
-func getMonitorInfoTo(w io.Writer, ctx context.Context, httpClient *http.Client, apiKey string, monitorId string, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool, s *output.Spinner) error {
+func getMonitorInfoTo(ctx context.Context, w io.Writer, httpClient *http.Client, apiKey string, monitorId string, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool, s *output.Spinner) error {
 	if monitorId == "" {
 		output.StopSpinner(s)
 		fmt.Fprintln(os.Stderr, "Usage: openstatus monitors info <monitor-id>")
@@ -198,7 +198,7 @@ func getMonitorInfoTo(w io.Writer, ctx context.Context, httpClient *http.Client,
 		regions = monitorConfig.GetDns().GetRegions()
 		privateLocationIDs = monitorConfig.GetDns().GetPrivateLocationIds()
 	case monitorConfig.HasHeartbeat():
-		return showHeartbeatMonitorInfoTo(w, ctx, client, monitorConfig.GetHeartbeat(), timeRange, timeRangeStr, showPingURL)
+		return showHeartbeatMonitorInfoTo(ctx, w, client, monitorConfig.GetHeartbeat(), timeRange, timeRangeStr, showPingURL)
 	default:
 		return output.UsageErrorf("unknown monitor type for monitor ID: %s", monitorId)
 	}
@@ -408,7 +408,7 @@ func formatSeconds(seconds int64) string {
 // showHeartbeatMonitorInfo has its own view because the job pings OpenStatus: there
 // are no regions, and no latency to report (the API returns the percentiles as 0).
 // Status comes from the monitor itself, so GetMonitorStatus is not called.
-func showHeartbeatMonitorInfoTo(w io.Writer, ctx context.Context, client monitorv1connect.MonitorServiceClient, m *monitorv1.HeartbeatMonitor, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool) error {
+func showHeartbeatMonitorInfoTo(ctx context.Context, w io.Writer, client monitorv1connect.MonitorServiceClient, m *monitorv1.HeartbeatMonitor, timeRange monitorv1.TimeRange, timeRangeStr string, showPingURL bool) error {
 	monitor, err := heartbeatMonitorToLocal(m)
 	if err != nil {
 		return err
@@ -554,7 +554,7 @@ func GetMonitorInfoCmd() *cli.Command {
 					if err != nil {
 						return err
 					}
-					return getMonitorInfoTo(w, ctx, api.DefaultHTTPClient, freshKey, monitorId, timeRange, timeRangeStr, cmd.Bool("show-ping-url"), nil)
+					return getMonitorInfoTo(ctx, w, api.DefaultHTTPClient, freshKey, monitorId, timeRange, timeRangeStr, cmd.Bool("show-ping-url"), nil)
 				})
 			}
 			s := output.StartSpinner("Fetching monitor details...")

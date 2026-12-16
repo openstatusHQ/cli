@@ -556,9 +556,10 @@ func RenderSnapshot(w io.Writer, snap Snapshot) error {
 
 	inProgress, scheduled := 0, 0
 	for _, m := range snap.Maintenances {
-		if m.Status == "in_progress" {
+		switch m.Status {
+		case "in_progress":
 			inProgress++
-		} else if m.Status == "scheduled" {
+		case "scheduled":
 			scheduled++
 		}
 	}

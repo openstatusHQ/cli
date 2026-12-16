@@ -111,6 +111,27 @@ func ActiveProfile() (string, error) {
 	return name, nil
 }
 
+// readPersistedActiveProfile reads only the active_profile file on disk,
+// ignoring --profile flags and OPENSTATUS_PROFILE env overrides.
+func readPersistedActiveProfile() (string, error) {
+	path, err := ActiveProfileFilePath()
+	if err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("failed to read active profile: %w", err)
+	}
+	name := strings.TrimSpace(string(data))
+	if name == "" || name == DefaultProfileName {
+		return "", nil
+	}
+	return name, nil
+}
+
 // ActiveProfileFilePath returns the path storing the currently selected named profile.
 func ActiveProfileFilePath() (string, error) {
 	dir, err := ConfigDir()
@@ -223,7 +244,7 @@ func LoadProfileMeta(profile string) (*ProfileMeta, error) {
 }
 
 // ListProfiles returns configured profile names (including "default" if any
-// default credentials or metadata exist).
+// default credentials exist).
 func ListProfiles() ([]string, error) {
 	dir, err := ConfigDir()
 	if err != nil {
@@ -231,7 +252,7 @@ func ListProfiles() ([]string, error) {
 	}
 
 	var profiles []string
-	for _, f := range []string{"token", "oauth.json", "meta.json"} {
+	for _, f := range []string{"token", "oauth.json"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err == nil {
 			profiles = append(profiles, DefaultProfileName)
 			break
@@ -244,8 +265,23 @@ func ListProfiles() ([]string, error) {
 	}
 	var named []string
 	for _, e := range entries {
-		if e.IsDir() {
-			named = append(named, e.Name())
+		if !e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		if name == DefaultProfileName || ValidateProfileName(name) != nil {
+			continue
+		}
+		subDir := filepath.Join(dir, "profiles", name)
+		hasCreds := false
+		for _, f := range []string{"token", "oauth.json"} {
+			if _, err := os.Stat(filepath.Join(subDir, f)); err == nil {
+				hasCreds = true
+				break
+			}
+		}
+		if hasCreds {
+			named = append(named, name)
 		}
 	}
 	sort.Strings(named)
@@ -253,8 +289,34 @@ func ListProfiles() ([]string, error) {
 	return profiles, nil
 }
 
+// RemoveProfileMeta removes saved workspace metadata for profile and deletes
+// an empty named profile directory left behind after logout.
+func RemoveProfileMeta(profile string) error {
+	profile = strings.TrimSpace(profile)
+	if err := ValidateProfileName(profile); err != nil {
+		return err
+	}
+	metaPath, err := ProfileMetaPath(profile)
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(metaPath); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("failed to remove profile metadata: %w", err)
+	}
+	if profile != "" && profile != DefaultProfileName {
+		dir, err := ProfileDir(profile)
+		if err == nil {
+			entries, readErr := os.ReadDir(dir)
+			if readErr == nil && len(entries) == 0 {
+				_ = os.Remove(dir)
+			}
+		}
+	}
+	return nil
+}
+
 // RemoveProfile deletes stored credentials and metadata for profile, and clears
-// active_profile if it pointed to that profile.
+// persisted active_profile if it pointed to that profile.
 func RemoveProfile(profile string) error {
 	profile = strings.TrimSpace(profile)
 	if err := ValidateProfileName(profile); err != nil {
@@ -276,9 +338,12 @@ func RemoveProfile(profile string) error {
 		}
 	}
 
-	active, err := ActiveProfile()
-	if err == nil && (active == profile || (profile == DefaultProfileName && active == "")) {
-		_ = SaveActiveProfile("")
+	persisted, err := readPersistedActiveProfile()
+	if err != nil {
+		return err
+	}
+	if persisted == profile || ((profile == "" || profile == DefaultProfileName) && persisted == "") {
+		return SaveActiveProfile("")
 	}
 	return nil
 }

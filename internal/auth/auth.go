@@ -23,18 +23,25 @@ func ResolveAccessToken(ctx context.Context, cmd *clilib.Command) (string, error
 // ResolveAccessTokenWithSource resolves the access token and describes where
 // it came from (flag, environment variable, OAuth login, or token file).
 func ResolveAccessTokenWithSource(ctx context.Context, cmd *clilib.Command) (string, string, error) {
-	token := ""
 	if cmd != nil {
-		token = cmd.String("access-token")
-		if token == "" && cmd.Root() != nil {
-			token = cmd.Root().String("access-token")
+		if subTok := cmd.String("access-token"); subTok != "" {
+			return subTok, "flag (--access-token)", nil
+		}
+		if cmd.Root() != nil {
+			if rootTok := cmd.Root().String("access-token"); rootTok != "" {
+				if env := os.Getenv("OPENSTATUS_API_TOKEN"); env != "" && rootTok == env && !hasExplicitAccessTokenFlag(os.Args[1:]) {
+					return rootTok, "env (OPENSTATUS_API_TOKEN)", nil
+				}
+				return rootTok, "flag (--access-token)", nil
+			}
 		}
 	}
-	if token != "" {
-		if env := os.Getenv("OPENSTATUS_API_TOKEN"); env != "" && token == env && !hasAccessTokenFlag(os.Args[1:]) {
-			return token, "env (OPENSTATUS_API_TOKEN)", nil
-		}
-		return token, "flag (--access-token)", nil
+	return resolveSavedTokenWithSource(ctx)
+}
+
+func resolveSavedTokenWithSource(ctx context.Context) (string, string, error) {
+	if env := os.Getenv("OPENSTATUS_API_TOKEN"); env != "" {
+		return env, "env (OPENSTATUS_API_TOKEN)", nil
 	}
 
 	creds, err := LoadOAuth()
@@ -55,6 +62,12 @@ func ResolveAccessTokenWithSource(ctx context.Context, cmd *clilib.Command) (str
 		if readErr == nil {
 			tok := strings.TrimSpace(string(data))
 			if tok != "" {
+				if active, actErr := config.ActiveProfile(); actErr == nil {
+					if meta, metaErr := config.LoadProfileMeta(active); metaErr == nil && meta != nil && meta.APIURL != "" && meta.APIURL != api.BaseURL {
+						return "", "", output.NewError(output.KindUnauthenticated,
+							"you are logged in to %s, but the CLI is targeting %s. Run 'openstatus login' to log in there", meta.APIURL, api.BaseURL)
+					}
+				}
 				return tok, "token file", nil
 			}
 		} else if !os.IsNotExist(readErr) {
@@ -65,12 +78,17 @@ func ResolveAccessTokenWithSource(ctx context.Context, cmd *clilib.Command) (str
 	return "", "", output.NewError(output.KindUnauthenticated, "no API token found. Set OPENSTATUS_API_TOKEN env var, or run 'openstatus login'")
 }
 
-func hasAccessTokenFlag(args []string) bool {
-	for _, a := range args {
+func hasExplicitAccessTokenFlag(args []string) bool {
+	// Only inspect top-level flags or explicit flags; skip values following common value flags.
+	for i := 0; i < len(args); i++ {
+		a := args[i]
 		if a == "--" {
 			return false
 		}
-		if a == "-t" || a == "--access-token" || strings.HasPrefix(a, "--access-token=") || strings.HasPrefix(a, "-t=") {
+		if a == "-t" || a == "--access-token" ||
+			strings.HasPrefix(a, "--access-token=") ||
+			strings.HasPrefix(a, "-t=") ||
+			(strings.HasPrefix(a, "-t") && len(a) > 2) {
 			return true
 		}
 	}
@@ -81,32 +99,8 @@ func ResolveToken(ctx context.Context, flagValue string) (string, error) {
 	if flagValue != "" {
 		return flagValue, nil
 	}
-	if env := os.Getenv("OPENSTATUS_API_TOKEN"); env != "" {
-		return env, nil
-	}
-
-	creds, err := LoadOAuth()
-	if err != nil {
-		return "", err
-	}
-	if creds != nil {
-		return resolveOAuthToken(ctx, api.DefaultHTTPClient, creds)
-	}
-
-	tokenPath, err := config.TokenPath()
-	if err == nil {
-		data, readErr := os.ReadFile(tokenPath)
-		if readErr == nil {
-			token := strings.TrimSpace(string(data))
-			if token != "" {
-				return token, nil
-			}
-		} else if !os.IsNotExist(readErr) {
-			return "", fmt.Errorf("failed to read token file %s: %w", tokenPath, readErr)
-		}
-	}
-
-	return "", output.NewError(output.KindUnauthenticated, "no API token found. Set OPENSTATUS_API_TOKEN env var, or run 'openstatus login'")
+	tok, _, err := resolveSavedTokenWithSource(ctx)
+	return tok, err
 }
 
 // SaveToken stores an API key, replacing any browser login.

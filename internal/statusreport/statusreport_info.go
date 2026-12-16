@@ -222,7 +222,7 @@ func GetStatusReportInfoCmd() *cli.Command {
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
+			apiKey, authSource, err := auth.ResolveAccessTokenWithSource(ctx, cmd)
 			if err != nil {
 				return err
 			}
@@ -254,7 +254,7 @@ func GetStatusReportInfoCmd() *cli.Command {
 				return err
 			}
 			if cmd.Bool("web") {
-				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, "status-reports", reportId)
+				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, authSource, "status-reports", reportId)
 			}
 			return nil
 		},

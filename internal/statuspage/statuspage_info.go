@@ -108,7 +108,13 @@ func getStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPa
 
 	pageURL := "https://" + page.GetSlug() + ".openstatus.dev"
 	if cd := page.GetCustomDomain(); cd != "" {
-		cd = strings.TrimPrefix(strings.TrimPrefix(cd, "https://"), "http://")
+		lower := strings.ToLower(cd)
+		switch {
+		case strings.HasPrefix(lower, "https://"):
+			cd = cd[len("https://"):]
+		case strings.HasPrefix(lower, "http://"):
+			cd = cd[len("http://"):]
+		}
 		pageURL = "https://" + cd
 	}
 
@@ -127,7 +133,13 @@ func getStatusPageInfo(ctx context.Context, client status_pagev1connect.StatusPa
 			ContactURL:    page.GetContactUrl(),
 			Components:    comps,
 		}
-		return output.PrintJSON(detail)
+		if err := output.PrintJSON(detail); err != nil {
+			return err
+		}
+		if openWeb {
+			return whoami.OpenURL(pageURL)
+		}
+		return nil
 	}
 
 	data := [][]string{

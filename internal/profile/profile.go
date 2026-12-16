@@ -158,12 +158,17 @@ func useCmd() *cli.Command {
 				}{ActiveProfile: name})
 			}
 
-			meta, _ := config.LoadProfileMeta(name)
-			if meta != nil && meta.WorkspaceName != "" {
-				output.PrintSuccess("Switched active profile to %s (%s)", name, meta.WorkspaceName)
-				return nil
+			if !output.IsQuiet() {
+				meta, _ := config.LoadProfileMeta(name)
+				if meta != nil && meta.WorkspaceName != "" {
+					output.PrintSuccess("Switched active profile to %s (%s)", name, meta.WorkspaceName)
+				} else {
+					output.PrintSuccess("Switched active profile to %s", name)
+				}
 			}
-			output.PrintSuccess("Switched active profile to %s", name)
+			if envProf := os.Getenv("OPENSTATUS_PROFILE"); envProf != "" && envProf != name {
+				output.PrintWarning("OPENSTATUS_PROFILE=%s is set and takes priority over this selection until you unset it", envProf)
+			}
 			return nil
 		},
 	}

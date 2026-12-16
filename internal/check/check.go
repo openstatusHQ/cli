@@ -155,7 +155,17 @@ func runCheck(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	if output.IsJSONOutput() {
-		return output.PrintJSON(buildJSONOutput(payload.URL, checkID, results))
+		if err := output.PrintJSON(buildJSONOutput(payload.URL, checkID, results)); err != nil {
+			return err
+		}
+		if cmd.Bool("open") {
+			if target := shareURL(checkID); target != "" {
+				if err := output.OpenBrowser(target); err != nil {
+					output.PrintWarning("could not open browser (%v). Visit: %s", err, target)
+				}
+			}
+		}
+		return nil
 	}
 
 	if renderer != nil {

@@ -25,6 +25,7 @@ or documentation in your default browser.`,
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
 			target := strings.ToLower(strings.TrimSpace(cmd.Args().Get(0)))
+			var urlStr string
 			switch target {
 			case "", "dashboard", "app":
 				slug := ""
@@ -33,12 +34,21 @@ or documentation in your default browser.`,
 						slug = meta.WorkspaceSlug
 					}
 				}
-				return whoami.OpenURL(output.DashboardResourceURL(slug, "", ""))
+				urlStr = output.DashboardResourceURL(slug, "", "")
 			case "docs", "doc":
-				return whoami.OpenURL(output.DocsURL)
+				urlStr = output.DocsURL
 			default:
 				return output.UsageErrorf("unknown target %q: must be dashboard or docs", target)
 			}
+			if output.IsJSONOutput() {
+				if err := output.PrintJSON(struct {
+					URL string `json:"url"`
+				}{URL: urlStr}); err != nil {
+					return err
+				}
+				return whoami.OpenURL(urlStr)
+			}
+			return whoami.OpenURL(urlStr)
 		},
 	}
 }

@@ -105,13 +105,17 @@ func GetWhoamiWithInfo(ctx context.Context, httpClient *http.Client, apiKey stri
 	return nil
 }
 
-// ResolveWorkspaceSlug looks up the workspace slug from saved profile metadata,
-// falling back to GET /v1/whoami when needed.
-func ResolveWorkspaceSlug(ctx context.Context, httpClient *http.Client, apiKey string) string {
-	profile, err := config.ActiveProfile()
-	if err == nil {
-		if meta, err := config.LoadProfileMeta(profile); err == nil && meta != nil && meta.WorkspaceSlug != "" {
-			return meta.WorkspaceSlug
+// ResolveWorkspaceSlug looks up the workspace slug from saved profile metadata
+// when credentials came from the profile and match api.BaseURL, falling back to
+// GET /v1/whoami when needed.
+func ResolveWorkspaceSlug(ctx context.Context, httpClient *http.Client, apiKey, authSource string) string {
+	if authSource == "oauth" || authSource == "token file" {
+		if profile, err := config.ActiveProfile(); err == nil {
+			if meta, err := config.LoadProfileMeta(profile); err == nil && meta != nil && meta.WorkspaceSlug != "" {
+				if meta.APIURL == "" || meta.APIURL == api.BaseURL {
+					return meta.WorkspaceSlug
+				}
+			}
 		}
 	}
 	if apiKey == "" {
@@ -128,23 +132,21 @@ func ResolveWorkspaceSlug(ctx context.Context, httpClient *http.Client, apiKey s
 }
 
 // OpenDashboardResource opens the workspace dashboard page for a resource in the user's browser.
-func OpenDashboardResource(ctx context.Context, httpClient *http.Client, apiKey, resource, id string) error {
-	slug := ResolveWorkspaceSlug(ctx, httpClient, apiKey)
+func OpenDashboardResource(ctx context.Context, httpClient *http.Client, apiKey, authSource, resource, id string) error {
+	slug := ResolveWorkspaceSlug(ctx, httpClient, apiKey, authSource)
 	target := output.DashboardResourceURL(slug, resource, id)
 	return OpenURL(target)
 }
 
-// OpenURL opens target in the default browser or falls back to printing the URL.
+// OpenURL opens target in the default browser and emits any status message to stderr.
 func OpenURL(target string) error {
-	if output.IsQuiet() {
-		fmt.Println(target)
-		return nil
-	}
 	if err := output.OpenBrowser(target); err != nil {
 		output.PrintWarning("could not open browser (%v). Visit: %s", err, target)
 		return nil
 	}
-	output.PrintHint("Opened %s", target)
+	if !output.IsQuiet() && !output.IsJSONOutput() {
+		output.PrintStderrHint("Opened %s", target)
+	}
 	return nil
 }
 
@@ -161,9 +163,19 @@ Displays the workspace name, slug, plan, profile, auth source, and API URL.`,
 			if err != nil {
 				return err
 			}
-			activeProfile, _ := config.ActiveProfile()
+			var profileName string
+			if authSource == "oauth" || authSource == "token file" {
+				activeProfile, err := config.ActiveProfile()
+				if err != nil {
+					return err
+				}
+				profileName = activeProfile
+				if profileName == "" {
+					profileName = config.DefaultProfileName
+				}
+			}
 			s := output.StartSpinner("Fetching workspace info...")
-			err = GetWhoamiWithInfo(ctx, api.DefaultHTTPClient, apiKey, activeProfile, authSource, s)
+			err = GetWhoamiWithInfo(ctx, api.DefaultHTTPClient, apiKey, profileName, authSource, s)
 			if err != nil {
 				return err
 			}

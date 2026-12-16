@@ -98,6 +98,15 @@ https://docs.openstatus.dev  |  https://github.com/openstatusHQ/cli/issues/new`,
 			} else {
 				config.SetActiveProfileOverride("")
 			}
+			if os.Getenv("OPENSTATUS_API_URL") == "" {
+				if active, err := config.ActiveProfile(); err == nil {
+					if meta, err := config.LoadProfileMeta(active); err == nil && meta != nil && meta.APIURL != "" {
+						if err := api.SetBaseURL(meta.APIURL); err != nil {
+							output.PrintWarning("ignoring invalid API URL in profile %q: %v", active, err)
+						}
+					}
+				}
+			}
 			return ctx, nil
 		},
 		CustomRootCommandHelpTemplate: rootHelpTemplate,

@@ -139,8 +139,8 @@ func GetIncidentInfoCmd() *cli.Command {
 				return err
 			}
 			if cmd.Bool("web") {
-				apiKey, _ := auth.ResolveAccessToken(ctx, cmd)
-				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, "incidents", id)
+				apiKey, authSource, _ := auth.ResolveAccessTokenWithSource(ctx, cmd)
+				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, authSource, "incidents", id)
 			}
 			return nil
 		}),

@@ -177,6 +177,9 @@ func LogoutCmd() *cli.Command {
 				return cli.Exit(fmt.Sprintf("Failed to remove token: %v", err), 1)
 			}
 			activeProfile, _ := config.ActiveProfile()
+			if err := config.RemoveProfileMeta(activeProfile); err != nil {
+				output.PrintWarning("could not remove profile metadata: %v", err)
+			}
 			if removed {
 				if activeProfile != "" {
 					fmt.Printf("Logged out of profile %s successfully\n", activeProfile)

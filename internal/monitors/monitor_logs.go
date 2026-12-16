@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"buf.build/gen/go/openstatus/api/connectrpc/gosimple/openstatus/monitor/v1/monitorv1connect"
@@ -239,6 +241,19 @@ func FollowMonitorResponseLogs(
 	interval time.Duration,
 	w io.Writer,
 ) error {
+	return followMonitorResponseLogs(ctx, client, nil, monitorId, limit, from, interval, w)
+}
+
+func followMonitorResponseLogs(
+	ctx context.Context,
+	client monitorv1connect.MonitorServiceClient,
+	refreshClient func(context.Context) (monitorv1connect.MonitorServiceClient, error),
+	monitorId string,
+	limit int32,
+	from string,
+	interval time.Duration,
+	w io.Writer,
+) error {
 	if monitorId == "" {
 		return output.UsageErrorf("monitor ID is required")
 	}
@@ -249,103 +264,160 @@ func FollowMonitorResponseLogs(
 		limit = 25
 	}
 
-	var fromMs int64
+	var initialFromMs int64
 	if from != "" {
 		var err error
-		fromMs, err = parseRFC3339ToUnixMillis(from)
+		initialFromMs, err = parseRFC3339ToUnixMillis(from)
 		if err != nil {
 			return err
 		}
 	}
 
-	seen := make(map[string]struct{})
+	const skewWindowMs int64 = 60_000
+	seen := make(map[string]int64)
+	var latestTs int64
+
+	headers := [6]string{"ID", "Status", "Code", "Latency (ms)", "Region", "Timestamp"}
+	colWidths := [6]int{
+		output.VisibleWidth(headers[0]),
+		output.VisibleWidth(headers[1]),
+		output.VisibleWidth(headers[2]),
+		output.VisibleWidth(headers[3]),
+		output.VisibleWidth(headers[4]),
+		output.VisibleWidth(headers[5]),
+	}
+	headerPrinted := false
+
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 
 	first := true
 	for {
+		activeClient := client
+		if !first && refreshClient != nil {
+			if refreshed, err := refreshClient(ctx); err == nil && refreshed != nil {
+				activeClient = refreshed
+			} else if err != nil && ctx.Err() == nil {
+				output.PrintWarning("Could not refresh access token: %v", err)
+			}
+		}
+
 		req := &monitorv1.ListMonitorHTTPResponseLogsRequest{
 			Id: monitorId,
 		}
 		req.SetLimit(limit)
-		if fromMs > 0 {
-			req.SetFromTimestamp(fromMs)
+		queryFrom := initialFromMs
+		if latestTs > skewWindowMs && latestTs-skewWindowMs > queryFrom {
+			queryFrom = latestTs - skewWindowMs
+		}
+		if queryFrom > 0 {
+			req.SetFromTimestamp(queryFrom)
 		}
 
-		resp, err := client.ListMonitorHTTPResponseLogs(ctx, req)
+		resp, err := activeClient.ListMonitorHTTPResponseLogs(ctx, req)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
-			err = explainHeartbeatLogsError(ctx, client, monitorId, err)
+			err = explainHeartbeatLogsError(ctx, activeClient, monitorId, err)
 			formatted := output.FormatError(err, "response logs", monitorId)
 			if first {
 				return formatted
 			}
 			output.PrintWarning("Could not refresh response logs: %v", formatted)
 		} else {
+			type timedEntry struct {
+				entry responseLogEntry
+				tsMs  int64
+			}
 			logs := resp.GetLogs()
-			var fresh []responseLogEntry
+			var fresh []timedEntry
 			for _, l := range logs {
+				ts := l.GetTimestamp()
+				if ts > latestTs {
+					latestTs = ts
+				}
 				if _, ok := seen[l.GetId()]; ok {
 					continue
 				}
-				seen[l.GetId()] = struct{}{}
-				fresh = append(fresh, responseLogEntry{
-					ID:            l.GetId(),
-					MonitorID:     l.GetMonitorId(),
-					StatusCode:    l.GetStatusCode(),
-					Latency:       l.GetLatency(),
-					Region:        regionToString(l.GetRegion()),
-					RequestStatus: requestStatusToString(l.GetRequestStatus()),
-					Trigger:       triggerToString(l.GetTrigger()),
-					Timestamp:     formatUnixMillis(l.GetTimestamp()),
+				seen[l.GetId()] = ts
+				fresh = append(fresh, timedEntry{
+					tsMs: ts,
+					entry: responseLogEntry{
+						ID:            l.GetId(),
+						MonitorID:     l.GetMonitorId(),
+						StatusCode:    l.GetStatusCode(),
+						Latency:       l.GetLatency(),
+						Region:        regionToString(l.GetRegion()),
+						RequestStatus: requestStatusToString(l.GetRequestStatus()),
+						Trigger:       triggerToString(l.GetTrigger()),
+						Timestamp:     formatUnixMillis(ts),
+					},
 				})
+			}
+
+			// Prune seen entries well behind the sliding query window to keep memory bounded.
+			if cutoff := queryFrom - skewWindowMs; cutoff > 0 {
+				for id, ts := range seen {
+					if ts < cutoff {
+						delete(seen, id)
+					}
+				}
 			}
 
 			// API returns newest-first; reverse unseen items so streaming reads naturally top-to-bottom.
 			slices.Reverse(fresh)
 
-			if first {
-				if output.IsQuiet() {
-					for _, e := range fresh {
-						fmt.Fprintln(w, e.ID)
-					}
-				} else if len(fresh) > 0 {
-					tbl := output.NewTableTo(w, "ID", "Status", "Code", "Latency (ms)", "Region", "Timestamp")
-					for _, e := range fresh {
-						tbl.AddRow(e.ID, colorizeRequestStatus(e.RequestStatus), e.StatusCode, e.Latency, e.Region, output.FormatHumanTimestamp(e.Timestamp))
-					}
-					tbl.Print()
-				} else {
-					fmt.Fprintln(w, "Waiting for response logs...")
+			if output.IsQuiet() {
+				for _, item := range fresh {
+					fmt.Fprintln(w, item.entry.ID)
 				}
-				if w == os.Stdout && !output.IsQuiet() {
-					msg := fmt.Sprintf("Following response logs (every %s) · Ctrl-C to stop", interval)
-					if !color.NoColor {
-						fmt.Fprintln(os.Stderr, color.New(color.Faint).Sprint(msg))
-					} else {
-						fmt.Fprintln(os.Stderr, msg)
+			} else if len(fresh) > 0 && !headerPrinted {
+				tbl := output.NewTableTo(w, headers[0], headers[1], headers[2], headers[3], headers[4], headers[5])
+				for _, item := range fresh {
+					e := item.entry
+					statusCell := colorizeRequestStatus(e.RequestStatus)
+					tsCell := output.FormatHumanTimestamp(e.Timestamp)
+					row := [6]string{e.ID, statusCell, strconv.Itoa(int(e.StatusCode)), strconv.Itoa(int(e.Latency)), e.Region, tsCell}
+					for i, c := range row {
+						if vw := output.VisibleWidth(c); vw > colWidths[i] {
+							colWidths[i] = vw
+						}
 					}
+					tbl.AddRow(e.ID, statusCell, e.StatusCode, e.Latency, e.Region, tsCell)
 				}
+				tbl.Print()
+				headerPrinted = true
 			} else if len(fresh) > 0 {
-				for _, e := range fresh {
-					if output.IsQuiet() {
-						fmt.Fprintln(w, e.ID)
-						continue
-					}
-					id := e.ID
+				for _, item := range fresh {
+					e := item.entry
+					idCell := e.ID
 					if !color.NoColor {
-						id = color.YellowString(id)
+						idCell = color.YellowString(idCell)
 					}
-					fmt.Fprintf(w, "%-10s  %-10s  %-4d  %-12d  %-6s  %s\n",
-						id,
+					cells := [6]string{
+						idCell,
 						colorizeRequestStatus(e.RequestStatus),
-						e.StatusCode,
-						e.Latency,
+						strconv.Itoa(int(e.StatusCode)),
+						strconv.Itoa(int(e.Latency)),
 						e.Region,
 						output.FormatHumanTimestamp(e.Timestamp),
-					)
+					}
+					for i := 0; i < 5; i++ {
+						fmt.Fprint(w, padVisibleRight(cells[i], colWidths[i])+"  ")
+					}
+					fmt.Fprintln(w, cells[5])
+				}
+			} else if first {
+				fmt.Fprintln(w, "Waiting for response logs...")
+			}
+
+			if first && w == os.Stdout && !output.IsQuiet() {
+				msg := fmt.Sprintf("Following response logs (every %s) · Ctrl-C to stop", interval)
+				if !color.NoColor {
+					fmt.Fprintln(os.Stderr, color.New(color.Faint).Sprint(msg))
+				} else {
+					fmt.Fprintln(os.Stderr, msg)
 				}
 			}
 		}
@@ -357,6 +429,14 @@ func FollowMonitorResponseLogs(
 		case <-ticker.C:
 		}
 	}
+}
+
+func padVisibleRight(s string, width int) string {
+	vw := output.VisibleWidth(s)
+	if vw >= width {
+		return s
+	}
+	return s + strings.Repeat(" ", width-vw)
 }
 
 func GetMonitorLogsCmd() *cli.Command {
@@ -403,6 +483,24 @@ func GetMonitorLogsCmd() *cli.Command {
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
+			var followInterval time.Duration
+			if cmd.Bool("follow") {
+				if output.IsJSONOutput() {
+					return output.UsageErrorf("--follow cannot be used with --json")
+				}
+				if cmd.Int("offset") > 0 {
+					return output.UsageErrorf("--follow cannot be used with --offset")
+				}
+				if cmd.String("to") != "" {
+					return output.UsageErrorf("--follow cannot be used with --to")
+				}
+				var err error
+				followInterval, err = output.ParseInterval(cmd.String("interval"), 5*time.Second)
+				if err != nil {
+					return err
+				}
+			}
+
 			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
 			if err != nil {
 				return err
@@ -416,23 +514,26 @@ func GetMonitorLogsCmd() *cli.Command {
 				}
 			}
 			if cmd.Bool("follow") {
-				if cmd.Int("offset") > 0 {
-					return output.UsageErrorf("--follow cannot be used with --offset")
+				lastToken := apiKey
+				refreshClient := func(ctx context.Context) (monitorv1connect.MonitorServiceClient, error) {
+					tok, err := auth.ResolveAccessToken(ctx, cmd)
+					if err != nil {
+						return nil, err
+					}
+					if tok != lastToken {
+						lastToken = tok
+						client = NewMonitorClient(tok)
+					}
+					return client, nil
 				}
-				if cmd.String("to") != "" {
-					return output.UsageErrorf("--follow cannot be used with --to")
-				}
-				interval, err := output.ParseInterval(cmd.String("interval"), 5*time.Second)
-				if err != nil {
-					return err
-				}
-				return FollowMonitorResponseLogs(
+				return followMonitorResponseLogs(
 					ctx,
 					client,
+					refreshClient,
 					monitorId,
 					int32(cmd.Int("limit")),
 					cmd.String("from"),
-					interval,
+					followInterval,
 					os.Stdout,
 				)
 			}

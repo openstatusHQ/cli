@@ -517,7 +517,22 @@ func GetMonitorInfoCmd() *cli.Command {
   openstatus monitors info 12345 --show-ping-url`,
 		Description: "Fetch the monitor information including configuration, live status per region, and summary metrics. The ping URL of a heartbeat monitor is hidden unless --show-ping-url is passed.",
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
+			if cmd.Bool("watch") && cmd.Bool("web") {
+				return output.UsageErrorf("--watch and --web cannot be used together")
+			}
+			var watchInterval time.Duration
+			if cmd.Bool("watch") {
+				if output.IsJSONOutput() {
+					return output.UsageErrorf("--watch cannot be used with --json")
+				}
+				var err error
+				watchInterval, err = output.ParseInterval(cmd.String("interval"), 10*time.Second)
+				if err != nil {
+					return err
+				}
+			}
+
+			apiKey, authSource, err := auth.ResolveAccessTokenWithSource(ctx, cmd)
 			if err != nil {
 				return err
 			}
@@ -534,12 +549,12 @@ func GetMonitorInfoCmd() *cli.Command {
 				return err
 			}
 			if cmd.Bool("watch") {
-				interval, err := output.ParseInterval(cmd.String("interval"), 10*time.Second)
-				if err != nil {
-					return err
-				}
-				return output.Watch(ctx, interval, func(ctx context.Context, w io.Writer) error {
-					return getMonitorInfoTo(w, ctx, api.DefaultHTTPClient, apiKey, monitorId, timeRange, timeRangeStr, cmd.Bool("show-ping-url"), nil)
+				return output.Watch(ctx, watchInterval, func(ctx context.Context, w io.Writer) error {
+					freshKey, err := auth.ResolveAccessToken(ctx, cmd)
+					if err != nil {
+						return err
+					}
+					return getMonitorInfoTo(w, ctx, api.DefaultHTTPClient, freshKey, monitorId, timeRange, timeRangeStr, cmd.Bool("show-ping-url"), nil)
 				})
 			}
 			s := output.StartSpinner("Fetching monitor details...")
@@ -548,7 +563,7 @@ func GetMonitorInfoCmd() *cli.Command {
 				return err
 			}
 			if cmd.Bool("web") {
-				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, "monitors", monitorId)
+				return whoami.OpenDashboardResource(ctx, api.DefaultHTTPClient, apiKey, authSource, "monitors", monitorId)
 			}
 			return nil
 		},

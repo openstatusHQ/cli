@@ -197,8 +197,6 @@ func Test_listMonitorResponseLogs(t *testing.T) {
 }
 
 func Test_FollowMonitorResponseLogs(t *testing.T) {
-	t.Parallel()
-
 	var calls atomic.Int32
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -232,4 +230,37 @@ func Test_FollowMonitorResponseLogs(t *testing.T) {
 	if strings.Count(got, "log-1") != 1 || strings.Count(got, "log-2") != 1 || strings.Count(got, "log-3") != 1 {
 		t.Errorf("expected each log ID exactly once, got:\n%s", got)
 	}
+
+	t.Run("empty first poll prints table header on first non-empty batch", func(t *testing.T) {
+		var calls2 atomic.Int32
+		ctx2, cancel2 := context.WithCancel(context.Background())
+		defer cancel2()
+
+		c := &interceptorHTTPClient{
+			f: func(req *http.Request) (*http.Response, error) {
+				n := calls2.Add(1)
+				body := `{"logs":[]}`
+				if n >= 2 {
+					body = `{"logs":[{"id":"log-9","latency":12,"statusCode":200,"monitorId":"1","requestStatus":"HTTP_RESPONSE_LOG_REQUEST_STATUS_SUCCESS","region":"REGION_FLY_FRA","timestamp":"1715000030000"}]}`
+				}
+				if n >= 3 {
+					cancel2()
+				}
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Body:       io.NopCloser(strings.NewReader(body)),
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+				}, nil
+			},
+		}
+		client2 := monitors.NewMonitorClientWithHTTPClient(c.GetHTTPClient(), "test-token")
+		var buf bytes.Buffer
+		if err := monitors.FollowMonitorResponseLogs(ctx2, client2, "1", 25, "", 10*time.Millisecond, &buf); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		outStr := buf.String()
+		if !strings.Contains(outStr, "Waiting for response logs...") || !strings.Contains(outStr, "ID") || !strings.Contains(outStr, "log-9") {
+			t.Errorf("expected waiting message, table header, and log-9, got:\n%s", outStr)
+		}
+	})
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -37,6 +38,7 @@ type MonitorSummary struct {
 	Degraded int            `json:"degraded"`
 	Error    int            `json:"error"`
 	Paused   int            `json:"paused"`
+	Unknown  int            `json:"unknown,omitempty"`
 	Issues   []MonitorIssue `json:"issues,omitempty"`
 }
 
@@ -98,6 +100,7 @@ type Snapshot struct {
 	Maintenances        []MaintenanceSummary   `json:"maintenances,omitempty"`
 	PrivateLocations    PrivateLocationSummary `json:"private_locations"`
 	Warnings            []string               `json:"warnings,omitempty"`
+	FailedSections      map[string]bool        `json:"-"`
 }
 
 type monitorRef struct {
@@ -121,7 +124,6 @@ maintenances, and private location health.`,
 				Name:    "access-token",
 				Usage:   "OpenStatus API Access Token",
 				Aliases: []string{"t"},
-				Sources: cli.EnvVars("OPENSTATUS_API_TOKEN"),
 			},
 			&cli.BoolFlag{
 				Name:    "watch",
@@ -135,21 +137,28 @@ maintenances, and private location health.`,
 			},
 		},
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
-			if err != nil {
-				return err
-			}
-
 			if cmd.Bool("watch") {
 				interval, err := output.ParseInterval(cmd.String("interval"), 15*time.Second)
 				if err != nil {
 					return err
 				}
+				// Fail fast if token resolution already fails before starting watch.
+				if _, err := auth.ResolveAccessToken(ctx, cmd); err != nil {
+					return err
+				}
 				return output.Watch(ctx, interval, func(ctx context.Context, w io.Writer) error {
+					apiKey, err := auth.ResolveAccessToken(ctx, cmd)
+					if err != nil {
+						return err
+					}
 					return runStatusOnce(ctx, api.DefaultHTTPClient, apiKey, w, nil)
 				})
 			}
 
+			apiKey, err := auth.ResolveAccessToken(ctx, cmd)
+			if err != nil {
+				return err
+			}
 			s := output.StartSpinner("Fetching workspace status...")
 			return runStatusOnce(ctx, api.DefaultHTTPClient, apiKey, os.Stdout, s)
 		},
@@ -161,9 +170,6 @@ func runStatusOnce(ctx context.Context, httpClient *http.Client, apiKey string, 
 	output.StopSpinner(s)
 	if err != nil {
 		return err
-	}
-	for _, warn := range snap.Warnings {
-		output.PrintWarning("%s", warn)
 	}
 	return RenderSnapshot(w, snap)
 }
@@ -184,8 +190,10 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 	mtClient := maintenancev1connect.NewMaintenanceServiceClient(httpClient, api.ConnectBaseURL, opts...)
 	plClient := private_locationv1connect.NewPrivateLocationServiceClient(httpClient, api.ConnectBaseURL, opts...)
 
+	snap := Snapshot{
+		FailedSections: make(map[string]bool),
+	}
 	var (
-		snap     Snapshot
 		mu       sync.Mutex
 		wg       sync.WaitGroup
 		errCount int
@@ -199,6 +207,7 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 		if firstErr == nil {
 			firstErr = err
 		}
+		snap.FailedSections[section] = true
 		snap.Warnings = append(snap.Warnings, fmt.Sprintf("could not fetch %s: %v", section, output.FormatError(err, section, "")))
 	}
 
@@ -206,28 +215,40 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 
 	go func() {
 		defer wg.Done()
-		ms, err := fetchMonitorSummary(ctx, monClient)
+		ms, statusWarnings, err := fetchMonitorSummary(ctx, monClient)
 		if err != nil {
 			recordWarning("monitors", err)
 			return
 		}
 		mu.Lock()
 		snap.Monitors = ms
+		snap.Warnings = append(snap.Warnings, statusWarnings...)
 		mu.Unlock()
 	}()
 
 	go func() {
 		defer wg.Done()
-		req := &incidentv1.ListIncidentsRequest{}
-		req.SetClosed(false)
-		req.SetLimit(100)
-		resp, err := incClient.ListIncidents(ctx, req)
+		incidents, err := api.ListAll(ctx, func(ctx context.Context, limit, offset int32) ([]*incidentv1.IncidentSummary, int32, error) {
+			req := &incidentv1.ListIncidentsRequest{}
+			req.SetClosed(false)
+			req.SetStatuses([]incidentv1.IncidentStatus{
+				incidentv1.IncidentStatus_INCIDENT_STATUS_OPEN,
+				incidentv1.IncidentStatus_INCIDENT_STATUS_MITIGATED,
+			})
+			req.SetLimit(limit)
+			req.SetOffset(offset)
+			resp, err := incClient.ListIncidents(ctx, req)
+			if err != nil {
+				return nil, 0, err
+			}
+			return resp.GetIncidents(), resp.GetTotalSize(), nil
+		})
 		if err != nil {
 			recordWarning("incidents", err)
 			return
 		}
 		var out []IncidentSummary
-		for _, inc := range resp.GetIncidents() {
+		for _, inc := range incidents {
 			out = append(out, IncidentSummary{
 				ID:        inc.GetId(),
 				Title:     inc.GetTitle(),
@@ -243,20 +264,27 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 
 	go func() {
 		defer wg.Done()
-		req := &status_reportv1.ListStatusReportsRequest{}
-		req.SetLimit(100)
-		req.SetStatuses([]status_reportv1.StatusReportStatus{
-			status_reportv1.StatusReportStatus_STATUS_REPORT_STATUS_INVESTIGATING,
-			status_reportv1.StatusReportStatus_STATUS_REPORT_STATUS_IDENTIFIED,
-			status_reportv1.StatusReportStatus_STATUS_REPORT_STATUS_MONITORING,
+		reports, err := api.ListAll(ctx, func(ctx context.Context, limit, offset int32) ([]*status_reportv1.StatusReportSummary, int32, error) {
+			req := &status_reportv1.ListStatusReportsRequest{}
+			req.SetLimit(limit)
+			req.SetOffset(offset)
+			req.SetStatuses([]status_reportv1.StatusReportStatus{
+				status_reportv1.StatusReportStatus_STATUS_REPORT_STATUS_INVESTIGATING,
+				status_reportv1.StatusReportStatus_STATUS_REPORT_STATUS_IDENTIFIED,
+				status_reportv1.StatusReportStatus_STATUS_REPORT_STATUS_MONITORING,
+			})
+			resp, err := srClient.ListStatusReports(ctx, req)
+			if err != nil {
+				return nil, 0, err
+			}
+			return resp.GetStatusReports(), resp.GetTotalSize(), nil
 		})
-		resp, err := srClient.ListStatusReports(ctx, req)
 		if err != nil {
 			recordWarning("status reports", err)
 			return
 		}
 		var out []StatusReportSummary
-		for _, r := range resp.GetStatusReports() {
+		for _, r := range reports {
 			out = append(out, StatusReportSummary{
 				ID:        r.GetId(),
 				Title:     r.GetTitle(),
@@ -271,16 +299,23 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 
 	go func() {
 		defer wg.Done()
-		req := &maintenancev1.ListMaintenancesRequest{}
-		req.SetLimit(100)
-		resp, err := mtClient.ListMaintenances(ctx, req)
+		maintenances, err := api.ListAll(ctx, func(ctx context.Context, limit, offset int32) ([]*maintenancev1.MaintenanceSummary, int32, error) {
+			req := &maintenancev1.ListMaintenancesRequest{}
+			req.SetLimit(limit)
+			req.SetOffset(offset)
+			resp, err := mtClient.ListMaintenances(ctx, req)
+			if err != nil {
+				return nil, 0, err
+			}
+			return resp.GetMaintenances(), resp.GetTotalSize(), nil
+		})
 		if err != nil {
 			recordWarning("maintenances", err)
 			return
 		}
 		now := time.Now().UTC()
 		var out []MaintenanceSummary
-		for _, m := range resp.GetMaintenances() {
+		for _, m := range maintenances {
 			st := maintenanceWindowStatus(m.GetFrom(), m.GetTo(), now)
 			if st == "in_progress" || st == "scheduled" {
 				out = append(out, MaintenanceSummary{
@@ -325,6 +360,9 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 
 	wg.Wait()
 
+	if ctx.Err() != nil {
+		return Snapshot{}, output.FormatError(ctx.Err(), "status", "")
+	}
 	if errCount == 5 && firstErr != nil {
 		return Snapshot{}, output.FormatError(firstErr, "status", "")
 	}
@@ -336,6 +374,8 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 		snap.Overall = "issues"
 	case snap.Monitors.Degraded > 0 || len(snap.ActiveStatusReports) > 0 || len(snap.PrivateLocations.Offline) > 0:
 		snap.Overall = "degraded"
+	case len(snap.Warnings) > 0:
+		snap.Overall = "partial"
 	default:
 		snap.Overall = "operational"
 	}
@@ -343,10 +383,10 @@ func FetchSnapshot(ctx context.Context, httpClient *http.Client, apiKey string) 
 	return snap, nil
 }
 
-func fetchMonitorSummary(ctx context.Context, client monitorv1connect.MonitorServiceClient) (MonitorSummary, error) {
+func fetchMonitorSummary(ctx context.Context, client monitorv1connect.MonitorServiceClient) (MonitorSummary, []string, error) {
 	resp, err := api.ListAllMonitors(ctx, client)
 	if err != nil {
-		return MonitorSummary{}, err
+		return MonitorSummary{}, nil, err
 	}
 
 	var (
@@ -397,10 +437,9 @@ func fetchMonitorSummary(ctx context.Context, client monitorv1connect.MonitorSer
 	}
 
 	if len(activeRefs) == 0 {
-		return summary, nil
+		return summary, nil, nil
 	}
 
-	// Query live regional status using a bounded worker pool.
 	const maxWorkers = 8
 	workers := min(maxWorkers, len(activeRefs))
 	jobs := make(chan monitorRef, len(activeRefs))
@@ -410,17 +449,33 @@ func fetchMonitorSummary(ctx context.Context, client monitorv1connect.MonitorSer
 	close(jobs)
 
 	var (
-		mu sync.Mutex
-		wg sync.WaitGroup
+		mu             sync.Mutex
+		wg             sync.WaitGroup
+		statusFailures int
+		firstStatusErr error
 	)
 	wg.Add(workers)
 	for range workers {
 		go func() {
 			defer wg.Done()
 			for ref := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
 				stResp, err := client.GetMonitorStatus(ctx, &monitorv1.GetMonitorStatusRequest{Id: ref.id})
-				st := "active"
-				if err == nil && len(stResp.GetRegions()) > 0 {
+				if err != nil {
+					mu.Lock()
+					statusFailures++
+					if firstStatusErr == nil {
+						firstStatusErr = err
+					}
+					summary.Unknown++
+					mu.Unlock()
+					continue
+				}
+
+				st := "unknown"
+				if len(stResp.GetRegions()) > 0 {
 					st = deriveGlobalMonitorStatus(stResp.GetRegions())
 				}
 				mu.Lock()
@@ -431,8 +486,10 @@ func fetchMonitorSummary(ctx context.Context, client monitorv1connect.MonitorSer
 				case "degraded":
 					summary.Degraded++
 					summary.Issues = append(summary.Issues, MonitorIssue{ID: ref.id, Name: ref.name, Kind: ref.kind, Status: st})
-				default:
+				case "active":
 					summary.Active++
+				default:
+					summary.Unknown++
 				}
 				mu.Unlock()
 			}
@@ -444,10 +501,14 @@ func fetchMonitorSummary(ctx context.Context, client monitorv1connect.MonitorSer
 		return summary.Issues[i].ID < summary.Issues[j].ID
 	})
 
-	return summary, nil
+	var warnings []string
+	if statusFailures > 0 {
+		warnings = append(warnings, fmt.Sprintf("could not fetch live status for %d monitor(s): %v", statusFailures, output.FormatError(firstStatusErr, "monitor status", "")))
+	}
+	return summary, warnings, nil
 }
 
-// RenderSnapshot prints the workspace health overview in JSON or human format.
+// RenderSnapshot prints the workspace health overview in JSON, quiet, or human format.
 func RenderSnapshot(w io.Writer, snap Snapshot) error {
 	if output.IsJSONOutput() {
 		if w == os.Stdout {
@@ -456,6 +517,11 @@ func RenderSnapshot(w io.Writer, snap Snapshot) error {
 		enc := json.NewEncoder(w)
 		enc.SetIndent("", "  ")
 		return enc.Encode(snap)
+	}
+
+	if output.IsQuiet() {
+		fmt.Fprintln(w, snap.Overall)
+		return nil
 	}
 
 	var headline string
@@ -471,6 +537,12 @@ func RenderSnapshot(w io.Writer, snap Snapshot) error {
 			headline = color.New(color.FgYellow, color.Bold).Sprint("● Degraded")
 		} else {
 			headline = "● Degraded"
+		}
+	case "partial":
+		if !color.NoColor {
+			headline = color.New(color.FgYellow, color.Bold).Sprint("● Partial status (some checks failed)")
+		} else {
+			headline = "● Partial status (some checks failed)"
 		}
 	default:
 		if !color.NoColor {
@@ -491,12 +563,40 @@ func RenderSnapshot(w io.Writer, snap Snapshot) error {
 		}
 	}
 
+	monSummary := fmt.Sprintf("%d active, %d degraded, %d error, %d paused", snap.Monitors.Active, snap.Monitors.Degraded, snap.Monitors.Error, snap.Monitors.Paused)
+	if snap.Monitors.Unknown > 0 {
+		monSummary += fmt.Sprintf(", %d unknown", snap.Monitors.Unknown)
+	}
+	if snap.FailedSections["monitors"] {
+		monSummary = "unavailable"
+	}
+
+	incSummary := fmt.Sprintf("%d", len(snap.ActiveIncidents))
+	if snap.FailedSections["incidents"] {
+		incSummary = "unavailable"
+	}
+
+	srSummary := fmt.Sprintf("%d", len(snap.ActiveStatusReports))
+	if snap.FailedSections["status reports"] {
+		srSummary = "unavailable"
+	}
+
+	mtSummary := fmt.Sprintf("%d in progress, %d scheduled", inProgress, scheduled)
+	if snap.FailedSections["maintenances"] {
+		mtSummary = "unavailable"
+	}
+
+	plSummary := fmt.Sprintf("%d active / %d total", snap.PrivateLocations.Active, snap.PrivateLocations.Total)
+	if snap.FailedSections["private locations"] {
+		plSummary = "unavailable"
+	}
+
 	overview := [][]string{
-		{"Monitors", fmt.Sprintf("%d active, %d degraded, %d error, %d paused", snap.Monitors.Active, snap.Monitors.Degraded, snap.Monitors.Error, snap.Monitors.Paused)},
-		{"Active Incidents", fmt.Sprintf("%d", len(snap.ActiveIncidents))},
-		{"Active Status Reports", fmt.Sprintf("%d", len(snap.ActiveStatusReports))},
-		{"Maintenances", fmt.Sprintf("%d in progress, %d scheduled", inProgress, scheduled)},
-		{"Private Locations", fmt.Sprintf("%d active / %d total", snap.PrivateLocations.Active, snap.PrivateLocations.Total)},
+		{"Monitors", monSummary},
+		{"Active Incidents", incSummary},
+		{"Active Status Reports", srSummary},
+		{"Maintenances", mtSummary},
+		{"Private Locations", plSummary},
 	}
 	output.RenderKeyValueTo(w, "Overview:", overview)
 
@@ -552,6 +652,17 @@ func RenderSnapshot(w io.Writer, snap Snapshot) error {
 			tbl.AddRow(pl.ID, pl.Name, output.StatusBadge(pl.Status), lastSeen)
 		}
 		tbl.Print()
+	}
+
+	if len(snap.Warnings) > 0 {
+		fmt.Fprintln(w)
+		for _, warn := range snap.Warnings {
+			if !color.NoColor {
+				fmt.Fprintln(w, color.YellowString("⚠ Warning:")+" "+warn)
+			} else {
+				fmt.Fprintln(w, "Warning: "+warn)
+			}
+		}
 	}
 
 	return nil
@@ -648,3 +759,6 @@ func privateLocationStatusString(s private_locationv1.PrivateLocationStatus) str
 		return "unknown"
 	}
 }
+
+// Keep unused imports guard satisfied.
+var _ = strings.TrimSpace

@@ -149,21 +149,78 @@ func Test_FetchAndRenderSnapshot(t *testing.T) {
 		if err != nil {
 			t.Fatalf("expected graceful degradation, got error: %v", err)
 		}
+		if snap.Overall != "partial" {
+			t.Errorf("Overall = %q, want partial", snap.Overall)
+		}
 		if len(snap.Warnings) != 1 || !strings.Contains(snap.Warnings[0], "incidents") {
 			t.Errorf("expected 1 warning about incidents, got %v", snap.Warnings)
 		}
+		var buf bytes.Buffer
+		if err := status.RenderSnapshot(&buf, snap); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(buf.String(), "unavailable") || !strings.Contains(buf.String(), "Partial status") {
+			t.Errorf("expected partial/unavailable in output:\n%s", buf.String())
+		}
 	})
 
-	t.Run("JSON encoding preserves structure", func(t *testing.T) {
+	t.Run("GetMonitorStatus failure records Unknown and warning instead of false active", func(t *testing.T) {
+		hc := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/ListMonitors"):
+				return okJSON(`{"httpMonitors":[{"id":"101","name":"API","active":true}],"totalSize":1}`), nil
+			case strings.HasSuffix(r.URL.Path, "/GetMonitorStatus"):
+				return errJSON(http.StatusTooManyRequests, `{"code":"resource_exhausted","message":"rate limit"}`), nil
+			case strings.HasSuffix(r.URL.Path, "/ListIncidents"):
+				return okJSON(`{"incidents":[],"totalSize":0}`), nil
+			case strings.HasSuffix(r.URL.Path, "/ListStatusReports"):
+				return okJSON(`{"statusReports":[],"totalSize":0}`), nil
+			case strings.HasSuffix(r.URL.Path, "/ListMaintenances"):
+				return okJSON(`{"maintenances":[],"totalSize":0}`), nil
+			case strings.HasSuffix(r.URL.Path, "/ListPrivateLocations"):
+				return okJSON(`{"privateLocations":[],"totalSize":0}`), nil
+			default:
+				return errJSON(http.StatusNotFound, `{}`), nil
+			}
+		})}
+
+		snap, err := status.FetchSnapshot(context.Background(), hc, "tok")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if snap.Monitors.Active != 0 || snap.Monitors.Unknown != 1 {
+			t.Errorf("monitors active/unknown = %d/%d, want 0/1", snap.Monitors.Active, snap.Monitors.Unknown)
+		}
+		if snap.Overall != "partial" || len(snap.Warnings) != 1 {
+			t.Errorf("Overall=%q warnings=%v, want partial + 1 warning", snap.Overall, snap.Warnings)
+		}
+	})
+
+	t.Run("RenderSnapshot JSON and quiet modes", func(t *testing.T) {
 		output.SetJSONOutput(true)
 		t.Cleanup(func() { output.SetJSONOutput(false) })
 
-		b, err := json.Marshal(status.Snapshot{Overall: "operational"})
-		if err != nil {
+		var buf bytes.Buffer
+		if err := status.RenderSnapshot(&buf, status.Snapshot{Overall: "operational", Warnings: []string{"w1"}}); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(b), `"overall":"operational"`) {
-			t.Errorf("unexpected JSON: %s", b)
+		var decoded status.Snapshot
+		if err := json.Unmarshal(buf.Bytes(), &decoded); err != nil {
+			t.Fatalf("RenderSnapshot JSON invalid: %v\n%s", err, buf.String())
+		}
+		if decoded.Overall != "operational" || len(decoded.Warnings) != 1 {
+			t.Errorf("unexpected decoded JSON: %+v", decoded)
+		}
+
+		output.SetJSONOutput(false)
+		output.SetQuietMode(true)
+		t.Cleanup(func() { output.SetQuietMode(false) })
+		buf.Reset()
+		if err := status.RenderSnapshot(&buf, status.Snapshot{Overall: "degraded"}); err != nil {
+			t.Fatal(err)
+		}
+		if strings.TrimSpace(buf.String()) != "degraded" {
+			t.Errorf("quiet output = %q, want degraded", buf.String())
 		}
 	})
 }
